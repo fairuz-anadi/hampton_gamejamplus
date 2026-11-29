@@ -16,7 +16,7 @@ using UnityEngine.Playables;
 public static class WorkAnimationsPreview
 {
     /// <summary>Bump to have the editor render the previews again on its next reload.</summary>
-    const int Version = 1;
+    const int Version = 2;
     const string AnimFbx = "Assets/_Project/Art/ThirdParty/Quaternius/Animations/UAL1_Standard.fbx";
     const string OutDir = "Logs/WorkPreview";
     const int Frames = 6, CellW = 220, CellH = 300;
@@ -53,6 +53,13 @@ public static class WorkAnimationsPreview
         };
     }
 
+    /// <summary>Headless: -executeMethod WorkAnimationsPreview.BuildAndRender rebuilds the loops, then photographs them.</summary>
+    public static void BuildAndRender()
+    {
+        WorkAnimationsBuilder.Build();
+        Render();
+    }
+
     [MenuItem("Port/Preview Work Animations")]
     public static void Render()
     {
@@ -86,6 +93,13 @@ public static class WorkAnimationsPreview
             if (animator == null || !animator.isHuman) { Debug.LogError("[WorkPreview] The crew model has no humanoid Animator."); return; }
             animator.runtimeAnimatorController = null;
             animator.applyRootMotion = false;
+            var skins = actor.GetComponentsInChildren<SkinnedMeshRenderer>();
+            var baked = new Mesh[skins.Length];
+            for (int s = 0; s < skins.Length; s++)
+            {
+                baked[s] = new Mesh { name = "WorkPreviewBake" };
+                skins[s].enabled = false;
+            }
 
             GameObject shovel = null;
             if (shovelSource != null)
@@ -104,8 +118,8 @@ public static class WorkAnimationsPreview
                 var play = AnimationClipPlayable.Create(graph, clip);
                 play.SetApplyFootIK(false);
                 output.SetSourcePlayable(play);
-                log.Append($"\n== {fileName} ({clip.length:0.00} s)\n");
-                for (int f = 0; f < Frames; f++)
+                if (fileName != null) log.Append($"\n== {fileName} ({clip.length:0.00} s)\n");
+                for (int f = 0; f < (fileName == null ? 1 : Frames); f++)
                 {
                     float t = clip.length * f / Frames;
                     play.SetTime(t);
@@ -113,8 +127,11 @@ public static class WorkAnimationsPreview
                     if (shovel != null)
                     {
                         shovel.SetActive(withShovel);
-                        if (withShovel) CrewVisual.PlaceShovel(shovel.transform, animator.GetBoneTransform(HumanBodyBones.RightHand), shovelSource.transform.lossyScale);
+                        if (withShovel) CrewVisual.PlaceShovel(shovel.transform, animator, shovelSource.transform.lossyScale);
                     }
+                    // The preview scene has no player loop, so skinned meshes never re-skin on their own: bake this
+                    // frame's pose and draw that instead (the live renderers are switched off below).
+                    for (int s = 0; s < skins.Length; s++) skins[s].BakeMesh(baked[s], true);
                     for (int view = 0; view < 2; view++)
                     {
                         // Front-right three-quarter, then straight from the character's right side.
@@ -122,11 +139,19 @@ public static class WorkAnimationsPreview
                         pru.camera.transform.position = eye;
                         pru.camera.transform.LookAt(new Vector3(0f, 0.95f, 0f));
                         pru.BeginStaticPreview(new Rect(0, 0, CellW, CellH));
+                        for (int s = 0; s < skins.Length; s++)
+                        {
+                            var at = Matrix4x4.TRS(skins[s].transform.position, skins[s].transform.rotation, Vector3.one);
+                            var mats = skins[s].sharedMaterials;
+                            for (int m = 0; m < baked[s].subMeshCount; m++)
+                                pru.DrawMesh(baked[s], at, mats[Mathf.Min(m, mats.Length - 1)], m);
+                        }
                         pru.Render(true);
                         var shot = pru.EndStaticPreview();
                         sheet.SetPixels(f * CellW, (1 - view) * CellH, CellW, CellH, Read(shot));
                         Object.DestroyImmediate(shot);
                     }
+                    if (fileName == null) continue;
                     log.Append($"  f{f} t={t:0.00}: ");
                     foreach (var m in Muscles)
                     {
@@ -137,12 +162,14 @@ public static class WorkAnimationsPreview
                 }
                 graph.Destroy();
                 sheet.Apply();
-                File.WriteAllBytes(Path.Combine(OutDir, fileName + ".png"), sheet.EncodeToPNG());
+                if (fileName != null) File.WriteAllBytes(Path.Combine(OutDir, fileName + ".png"), sheet.EncodeToPNG());
                 Object.DestroyImmediate(sheet);
             }
 
             if (set != null)
             {
+                // The preview's first render ever comes out in the bind pose: spend it on a throwaway sheet.
+                Sheet(set.shovel, null, true);
                 Sheet(set.shovel, "Work_Shovel", true);
                 Sheet(set.lever, "Work_LeverPull", false);
                 Sheet(set.wheel, "Work_Wheel", false);
@@ -150,6 +177,7 @@ public static class WorkAnimationsPreview
                 Sheet(set.repair, "Work_Repair", false);
             }
             foreach (var n in Library) Sheet(Lib(n), "Lib_" + n, false);
+            foreach (var m in baked) Object.DestroyImmediate(m);
         }
         finally
         {

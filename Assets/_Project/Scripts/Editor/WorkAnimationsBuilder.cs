@@ -8,11 +8,10 @@ using UnityEngine;
 /// lever, wheel or Morse key animation. Owner: Rabib.
 ///   Port > Build Work Animations      (also runs by itself the first time the editor opens without the asset)
 ///   Headless: -executeMethod WorkAnimationsBuilder.BuildBatch
-/// Shovel, lever, wheel and Morse are made here: the library's Idle_Loop holds the legs, hips and head steady, and the
-/// spine, shoulders, arms and hands are keyed as humanoid muscles (-1..1). Repair, tap and pick-up are the library's
-/// Fixing_Kneeling, Interact and PickUp_Table, copied as loops (as imported they play once and freeze).
-/// Each pose below is a row of muscle values at a time in the loop, so the motion is easy to tune by eye:
-/// change a number, run the menu again, press Play.
+/// Shovel, lever, wheel and Morse are made here from a few keys each: a whole-body pose sampled from a library clip
+/// (Idle_Loop, or Sword_Attack's stance for the shovel), with the spine, arms and hands set on top as humanoid muscles.
+/// Repair, tap and pick-up are the library's Fixing_Kneeling, Interact and PickUp_Table, copied as loops (as imported
+/// they play once and freeze). To tune: change a number below, run the menu, then Port > Preview Work Animations.
 /// </summary>
 public static class WorkAnimationsBuilder
 {
@@ -40,6 +39,8 @@ public static class WorkAnimationsBuilder
         AnimationClip Lib(string n) => clips.FirstOrDefault(c => c.name == n || c.name.EndsWith("|" + n));
         var idle = Lib("Idle_Loop");
         if (idle == null) { Debug.LogError("[WorkAnimations] Idle_Loop not found in " + AnimFbx); return; }
+        var sword = Lib("Sword_Attack");
+        if (sword == null) { Debug.LogError("[WorkAnimations] Sword_Attack not found in " + AnimFbx); return; }
 
         MovementPrototypeBuilder.EnsureFolder(ClipFolder);
         MovementPrototypeBuilder.EnsureFolder(System.IO.Path.GetDirectoryName(AssetPath).Replace('\\', '/'));
@@ -47,10 +48,10 @@ public static class WorkAnimationsBuilder
         var set = AssetDatabase.LoadAssetAtPath<WorkAnimations>(AssetPath);
         if (set == null) { set = ScriptableObject.CreateInstance<WorkAnimations>(); AssetDatabase.CreateAsset(set, AssetPath); }
 
-        set.shovel = Save(Posed("Work_Shovel", idle, 1.5f, Shovel));
-        set.lever = Save(Posed("Work_LeverPull", idle, 1.0f, LeverPull));
-        set.wheel = Save(Posed("Work_Wheel", idle, 1.6f, Wheel));
-        set.morse = Save(Posed("Work_Morse", idle, 0.8f, Morse));
+        set.shovel = Save(Keyed("Work_Shovel", 1.5f, Shovel(sword)));
+        set.lever = Save(Keyed("Work_LeverPull", 1.0f, LeverPull(idle)));
+        set.wheel = Save(Keyed("Work_Wheel", 1.6f, Wheel(idle)));
+        set.morse = Save(Keyed("Work_Morse", 0.8f, Morse(idle)));
         set.repair = Save(Looped("Work_Repair", Lib("Fixing_Kneeling")));
         set.tap = Save(Looped("Work_Tap", Lib("Interact")));
         set.pickUp = Save(Looped("Work_PickUp", Lib("PickUp_Table")));
@@ -61,92 +62,142 @@ public static class WorkAnimationsBuilder
     }
 
     // ---------- The poses ----------
-    // Muscle conventions (Unity humanoid): Arm Down-Up + raises the arm, Arm Front-Back + swings it forward,
-    // Forearm Stretch 1 = straight elbow (lower = bent), Spine/Chest Front-Back + bends forward, Twist + turns left,
-    // Hand Down-Up + bends the wrist back. Each pose: (seconds into the loop, value). The last key repeats the first.
+    // Each loop is a few keys. A key is a whole-body pose sampled from a library clip at a time (so hips, legs and the
+    // body's rotation always belong together), with some muscles set on top. The numbers are read off real library
+    // poses (Logs/WorkPreview/muscles.txt from Port > Preview Work Animations). For this rig:
+    //   Arm Front-Back   -1 = straight out in front (Push_Loop), +0.2 = hanging at the side (Idle_Loop)
+    //   Arm Down-Up      +0.9 with Front-Back -1 = level with the shoulder (Push_Loop), -0.5 = hanging (Idle_Loop)
+    //   Forearm Stretch   1 = straight elbow, 0.1 = bent tight (Driving_Loop)
+    //   Chest / UpperChest Front-Back: more negative bends forward (Idle -0.27/-0.53, Crouch_Idle -0.8/-1.6)
+    //   Head Nod Down-Up: negative looks down
+    // The library never moves Spine Front-Back; leave it alone. Bending the chest moves the body's centre, so a key that
+    // bends it a lot can tilt the whole body forward (lean, degrees) to keep the hips and legs upright.
+    // The loop closes on its own: the first key is repeated at the end.
 
-    /// <summary>Boiler: scoop low by the coal, lift, swing it forward into the firebox, back down for the next.</summary>
-    static readonly Dictionary<string, (float t, float v)[]> Shovel = new Dictionary<string, (float, float)[]>
+    /// <summary>Boiler, right hand on the shovel: scoop low by the coal, lift, swing it up into the firebox, back down.</summary>
+    static Key[] Shovel(AnimationClip sword)
     {
-        ["Spine Front-Back"] = K((0f, 0.55f), (0.45f, 0.2f), (0.8f, 0.35f), (1.1f, 0.3f), (1.5f, 0.55f)),
-        ["Chest Front-Back"] = K((0f, 0.35f), (0.45f, 0.05f), (0.8f, 0.25f), (1.1f, 0.15f), (1.5f, 0.35f)),
-        ["Spine Twist Left-Right"] = K((0f, 0.25f), (0.45f, 0.1f), (0.8f, -0.2f), (1.1f, 0f), (1.5f, 0.25f)),
-        ["Head Nod Down-Up"] = K((0f, -0.35f), (0.8f, 0f), (1.5f, -0.35f)),
-        // Left hand high on the handle, right hand low near the blade.
-        ["Left Arm Down-Up"] = K((0f, -0.25f), (0.45f, 0.05f), (0.8f, 0.2f), (1.1f, -0.05f), (1.5f, -0.25f)),
-        ["Left Arm Front-Back"] = K((0f, 0.55f), (0.45f, 0.6f), (0.8f, 0.85f), (1.1f, 0.6f), (1.5f, 0.55f)),
-        ["Left Forearm Stretch"] = K((0f, 0.35f), (0.45f, 0.2f), (0.8f, 0.55f), (1.1f, 0.35f), (1.5f, 0.35f)),
-        ["Right Arm Down-Up"] = K((0f, -0.45f), (0.45f, -0.2f), (0.8f, 0.05f), (1.1f, -0.25f), (1.5f, -0.45f)),
-        ["Right Arm Front-Back"] = K((0f, 0.7f), (0.45f, 0.65f), (0.8f, 1f), (1.1f, 0.7f), (1.5f, 0.7f)),
-        ["Right Forearm Stretch"] = K((0f, 0.85f), (0.45f, 0.55f), (0.8f, 0.95f), (1.1f, 0.7f), (1.5f, 0.85f)),
-    };
+        // Sword_Attack's first frame: knees bent, feet apart, leaning in. A worker's stance.
+        Key Stance(float t) => new Key(t, sword, 0f);
+        return new[]
+        {
+            Stance(0f).S("Chest Front-Back", -1.1f).S("Head Nod Down-Up", -0.45f)
+                .S("Right Arm Down-Up", -0.55f).S("Right Arm Front-Back", -0.45f).S("Right Forearm Stretch", 0.85f).S("Right Hand Down-Up", 0f)
+                .S("Left Arm Down-Up", -0.45f).S("Left Arm Front-Back", -0.3f).S("Left Forearm Stretch", 0.5f),
+            Stance(0.5f).S("Chest Front-Back", -0.8f).S("Head Nod Down-Up", -0.25f)
+                .S("Right Arm Down-Up", -0.1f).S("Right Arm Front-Back", -0.75f).S("Right Forearm Stretch", 0.6f).S("Right Hand Down-Up", 0f)
+                .S("Left Arm Down-Up", -0.3f).S("Left Arm Front-Back", -0.4f).S("Left Forearm Stretch", 0.45f),
+            Stance(0.8f).S("Chest Front-Back", -0.6f).S("Head Nod Down-Up", 0f)
+                .S("Right Arm Down-Up", 0.35f).S("Right Arm Front-Back", -0.95f).S("Right Forearm Stretch", 0.95f).S("Right Hand Down-Up", 0f)
+                .S("Left Arm Down-Up", -0.35f).S("Left Arm Front-Back", -0.2f).S("Left Forearm Stretch", 0.5f),
+            Stance(1.1f).S("Chest Front-Back", -0.9f).S("Head Nod Down-Up", -0.3f)
+                .S("Right Arm Down-Up", -0.3f).S("Right Arm Front-Back", -0.35f).S("Right Forearm Stretch", 0.6f).S("Right Hand Down-Up", 0f)
+                .S("Left Arm Down-Up", -0.45f).S("Left Arm Front-Back", -0.2f).S("Left Forearm Stretch", 0.5f),
+        };
+    }
 
-    /// <summary>Doors: reach up to the knob, haul it down to the waist leaning into it, let it ride back up.</summary>
-    static readonly Dictionary<string, (float t, float v)[]> LeverPull = new Dictionary<string, (float, float)[]>
+    /// <summary>Doors: both hands up on the lever's knob, haul it down to the waist leaning into it, let it ride back up.</summary>
+    static Key[] LeverPull(AnimationClip idle)
     {
-        ["Spine Front-Back"] = K((0f, 0.05f), (0.45f, 0.4f), (1f, 0.05f)),
-        ["Chest Front-Back"] = K((0f, -0.05f), (0.45f, 0.25f), (1f, -0.05f)),
-        ["Head Nod Down-Up"] = K((0f, 0.15f), (0.45f, -0.2f), (1f, 0.15f)),
-        ["Left Arm Down-Up"] = K((0f, 0.55f), (0.45f, -0.15f), (1f, 0.55f)),
-        ["Left Arm Front-Back"] = K((0f, 0.85f), (0.45f, 0.6f), (1f, 0.85f)),
-        ["Left Forearm Stretch"] = K((0f, 0.9f), (0.45f, 0.35f), (1f, 0.9f)),
-        ["Right Arm Down-Up"] = K((0f, 0.55f), (0.45f, -0.15f), (1f, 0.55f)),
-        ["Right Arm Front-Back"] = K((0f, 0.85f), (0.45f, 0.6f), (1f, 0.85f)),
-        ["Right Forearm Stretch"] = K((0f, 0.9f), (0.45f, 0.35f), (1f, 0.9f)),
-        ["Left Hand Down-Up"] = K((0f, 0.2f), (0.45f, -0.3f), (1f, 0.2f)),
-        ["Right Hand Down-Up"] = K((0f, 0.2f), (0.45f, -0.3f), (1f, 0.2f)),
-    };
+        return new[]
+        {
+            new Key(0f, idle).Both("Arm Down-Up", 1.05f).Both("Arm Front-Back", -0.85f).Both("Forearm Stretch", 0.95f).Both("Hand Down-Up", 0f)
+                .S("Chest Front-Back", -0.2f).S("Head Nod Down-Up", 0.1f),
+            new Key(0.45f, idle).Both("Arm Down-Up", -0.6f).Both("Arm Front-Back", -0.45f).Both("Forearm Stretch", 0.55f).Both("Hand Down-Up", 0f)
+                .S("Chest Front-Back", -0.6f).S("UpperChest Front-Back", -0.75f).S("Head Nod Down-Up", -0.25f),
+            new Key(0.65f, idle).Both("Arm Down-Up", -0.15f).Both("Arm Front-Back", -0.65f).Both("Forearm Stretch", 0.55f).Both("Hand Down-Up", 0f)
+                .S("Chest Front-Back", -0.55f).S("UpperChest Front-Back", -0.7f).S("Head Nod Down-Up", -0.2f),
+        };
+    }
 
-    /// <summary>Wheel: both hands on the spokes at chest height, working it hand over hand, shoulders turning with it.</summary>
-    static readonly Dictionary<string, (float t, float v)[]> Wheel = new Dictionary<string, (float, float)[]>
+    /// <summary>Wheel: both hands on the spokes at chest height, elbows bent, working it hand over hand.</summary>
+    static Key[] Wheel(AnimationClip idle)
     {
-        ["Spine Front-Back"] = K((0f, 0.1f), (1.6f, 0.1f)),
-        ["Chest Twist Left-Right"] = K((0f, 0.12f), (0.8f, -0.12f), (1.6f, 0.12f)),
-        ["Left Arm Down-Up"] = K((0f, 0.25f), (0.8f, -0.15f), (1.6f, 0.25f)),
-        ["Left Arm Front-Back"] = K((0f, 0.75f), (0.8f, 0.7f), (1.6f, 0.75f)),
-        ["Left Forearm Stretch"] = K((0f, 0.45f), (0.8f, 0.6f), (1.6f, 0.45f)),
-        ["Right Arm Down-Up"] = K((0f, -0.15f), (0.8f, 0.25f), (1.6f, -0.15f)),
-        ["Right Arm Front-Back"] = K((0f, 0.7f), (0.8f, 0.75f), (1.6f, 0.7f)),
-        ["Right Forearm Stretch"] = K((0f, 0.6f), (0.8f, 0.45f), (1.6f, 0.6f)),
-    };
+        Key Grip(float t) => new Key(t, idle).Both("Arm Front-Back", -0.8f).Both("Forearm Stretch", 0.65f).Both("Hand Down-Up", 0f)
+            .S("Head Nod Down-Up", -0.1f);
+        return new[]
+        {
+            Grip(0f).S("Left Arm Down-Up", 0.4f).S("Right Arm Down-Up", 0.05f).S("Chest Twist Left-Right", 0.1f),
+            Grip(0.8f).S("Left Arm Down-Up", 0.05f).S("Right Arm Down-Up", 0.4f).S("Chest Twist Left-Right", -0.1f),
+        };
+    }
 
-    /// <summary>Wireless: bent over the desk, eyes on the set, the right hand tapping the key, the left resting by it.</summary>
-    static readonly Dictionary<string, (float t, float v)[]> Morse = new Dictionary<string, (float, float)[]>
+    /// <summary>Wireless: bent over the desk, eyes on the set, the right hand tapping the key (dit, dit, dah), the left resting.</summary>
+    static Key[] Morse(AnimationClip idle)
     {
-        ["Spine Front-Back"] = K((0f, 0.4f), (0.8f, 0.4f)),
-        ["Chest Front-Back"] = K((0f, 0.2f), (0.8f, 0.2f)),
-        ["Head Nod Down-Up"] = K((0f, -0.3f), (0.8f, -0.3f)),
-        ["Left Arm Down-Up"] = K((0f, -0.3f), (0.8f, -0.3f)),
-        ["Left Arm Front-Back"] = K((0f, 0.6f), (0.8f, 0.6f)),
-        ["Left Forearm Stretch"] = K((0f, 0.3f), (0.8f, 0.3f)),
-        ["Right Arm Down-Up"] = K((0f, -0.25f), (0.8f, -0.25f)),
-        ["Right Arm Front-Back"] = K((0f, 0.65f), (0.8f, 0.65f)),
-        ["Right Forearm Stretch"] = K((0f, 0.35f), (0.1f, 0.3f), (0.2f, 0.35f), (0.3f, 0.3f), (0.5f, 0.35f), (0.6f, 0.3f), (0.8f, 0.35f)),
-        // Dit, dit, dah: the wrist taps down twice quickly, then once held.
-        ["Right Hand Down-Up"] = K((0f, 0.3f), (0.08f, -0.4f), (0.16f, 0.3f), (0.24f, -0.4f), (0.32f, 0.3f), (0.42f, -0.4f), (0.62f, -0.4f), (0.7f, 0.3f), (0.8f, 0.3f)),
-    };
-
-    static (float, float)[] K(params (float, float)[] keys) => keys;
+        // Tilting the body forward keeps the feet under the hips while the chest bends over the desk.
+        Key Desk(float t, float wrist) => new Key(t, idle, 0f, 15f)
+            .S("Chest Front-Back", -0.8f).S("UpperChest Front-Back", -1.0f).S("Head Nod Down-Up", -0.45f)
+            .S("Right Arm Down-Up", -0.45f).S("Right Arm Front-Back", -0.45f).S("Right Forearm Stretch", 0.35f).S("Right Hand Down-Up", wrist)
+            .S("Left Arm Down-Up", -0.5f).S("Left Arm Front-Back", -0.4f).S("Left Forearm Stretch", 0.3f);
+        const float Up = 0.4f, Down = -0.4f;
+        return new[]
+        {
+            Desk(0f, Up), Desk(0.08f, Down), Desk(0.16f, Up), Desk(0.24f, Down), Desk(0.32f, Up),
+            Desk(0.42f, Down), Desk(0.62f, Down), Desk(0.7f, Up),
+        };
+    }
 
     // ---------- Making the clips ----------
 
-    /// <summary>The idle's lower body held still (its first frame), with these muscles keyed on top, as a loop.</summary>
-    static AnimationClip Posed(string name, AnimationClip idle, float length, Dictionary<string, (float t, float v)[]> pose)
+    /// <summary>One pose in a keyed loop: a library clip sampled at a time, some muscles set on top, an optional body lean.</summary>
+    class Key
     {
+        public readonly float t, at, lean;
+        public readonly AnimationClip from;
+        public readonly Dictionary<string, float> set = new Dictionary<string, float>();
+        public Key(float t, AnimationClip from, float at = 0f, float lean = 0f) { this.t = t; this.from = from; this.at = at; this.lean = lean; }
+        public Key S(string muscle, float v) { set[muscle] = v; return this; }
+        public Key Both(string part, float v) => S("Left " + part, v).S("Right " + part, v);
+        public Key At(float newT) { var k = new Key(newT, from, at, lean); foreach (var kv in set) k.set[kv.Key] = kv.Value; return k; }
+    }
+
+    static readonly string[] RootQ = { "RootQ.x", "RootQ.y", "RootQ.z", "RootQ.w" };
+
+    /// <summary>Blends the keys into a loop: every curve the library clips have, plus every muscle a key sets.</summary>
+    static AnimationClip Keyed(string name, float length, Key[] keys)
+    {
+        var all = keys.Append(keys[0].At(length)).ToArray();
         var clip = new AnimationClip { name = name, frameRate = 30f };
-        foreach (var b in AnimationUtility.GetCurveBindings(idle))
+
+        var bindings = new Dictionary<string, EditorCurveBinding>();
+        foreach (var k in all)
         {
-            if (pose.ContainsKey(b.propertyName)) continue;
-            var src = AnimationUtility.GetEditorCurve(idle, b);
-            if (src == null) continue;
-            float v = src.Evaluate(0f);
-            AnimationUtility.SetEditorCurve(clip, b, new AnimationCurve(new Keyframe(0f, v), new Keyframe(length, v)));
+            foreach (var b in AnimationUtility.GetCurveBindings(k.from)) bindings[b.path + "|" + b.propertyName] = b;
+            foreach (var m in k.set.Keys) bindings["|" + m] = EditorCurveBinding.FloatCurve("", typeof(Animator), m);
         }
-        foreach (var kv in pose)
+
+        // The body's rotation per key, with its lean, kept on the same side of the quaternion sphere as the key before.
+        var rootQ = new Quaternion[all.Length];
+        for (int i = 0; i < all.Length; i++)
         {
-            var curve = new AnimationCurve(kv.Value.Select(k => new Keyframe(k.t, k.v)).ToArray());
+            var k = all[i];
+            float C(string p)
+            {
+                var c = AnimationUtility.GetEditorCurve(k.from, EditorCurveBinding.FloatCurve("", typeof(Animator), p));
+                return c != null ? c.Evaluate(k.at) : (p == "RootQ.w" ? 1f : 0f);
+            }
+            var q = Quaternion.Euler(k.lean, 0f, 0f) * new Quaternion(C("RootQ.x"), C("RootQ.y"), C("RootQ.z"), C("RootQ.w"));
+            if (i > 0 && Quaternion.Dot(q, rootQ[i - 1]) < 0f) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
+            rootQ[i] = q;
+        }
+
+        foreach (var b in bindings.Values)
+        {
+            int rq = b.path == "" ? System.Array.IndexOf(RootQ, b.propertyName) : -1;
+            var frames = new Keyframe[all.Length];
+            for (int i = 0; i < all.Length; i++)
+            {
+                var k = all[i];
+                float v;
+                if (rq >= 0) v = rootQ[i][rq];
+                else if (b.path == "" && k.set.TryGetValue(b.propertyName, out var s)) v = s;
+                else { var c = AnimationUtility.GetEditorCurve(k.from, b); v = c != null ? c.Evaluate(k.at) : 0f; }
+                frames[i] = new Keyframe(k.t, v);
+            }
+            var curve = new AnimationCurve(frames);
             for (int i = 0; i < curve.length; i++) curve.SmoothTangents(i, 0f);
-            AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), kv.Key), curve);
+            AnimationUtility.SetEditorCurve(clip, b, curve);
         }
         MakeLoop(clip);
         return clip;

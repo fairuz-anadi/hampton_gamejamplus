@@ -37,7 +37,7 @@ public static class CaptainVoiceBuilder
     class LineList { public List<Line> lines = new List<Line>(); }
 
     // Not said in the dialog box: the telegram text, the removed muster vote, the results screen's last word.
-    static readonly string[] Skip = { "IceWarningText", "VoteCalled", "VoteNobody", "VoteWrong", "VoteRight", "EpilogueShipSaved", "EpilogueManySaved", "EpilogueShipLost" };
+    static readonly string[] Skip = { "IceWarningText", "VoteCalled", "VoteNobody", "VoteWrong", "VoteRight", "EpilogueShipSaved", "EpilogueManySaved", "EpilogueShipLost", "EpilogueOverboard" };
 
     // ---------- Export ----------
 

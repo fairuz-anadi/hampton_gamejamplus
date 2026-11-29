@@ -1033,6 +1033,782 @@
             "source": "Expired"
         },
         {
+            "id": "cap_52fd4bbd",
+            "key": "That's twice now, Arthur. Twice!",
+            "speak": "That's twice now, Arthur. Twice!",
+            "mood": 0,
+            "variant": "Arthur",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_fed58db1",
+            "key": "That's twice now, Ezra. Twice!",
+            "speak": "That's twice now, Ezra. Twice!",
+            "mood": 0,
+            "variant": "Ezra",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_81c8a9c7",
+            "key": "That's twice now, Mabel. Twice!",
+            "speak": "That's twice now, Mabel. Twice!",
+            "mood": 0,
+            "variant": "Mabel",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_3c77ee07",
+            "key": "That's twice now, Jonah. Twice!",
+            "speak": "That's twice now, Jonah. Twice!",
+            "mood": 0,
+            "variant": "Jonah",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_5b31dd76",
+            "key": "That's twice now, {seat}. Twice!",
+            "speak": "That's twice now, sailor. Twice!",
+            "mood": 0,
+            "variant": "*",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_1441d728",
+            "key": "I'm a patient man. But there's a lot of sea out there, and only one of you.",
+            "speak": "I'm a patient man. But there's a lot of sea out there, and only one of you.",
+            "mood": 0,
+            "variant": "",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_99b4baef",
+            "key": "Two refusals in a row, Arthur. I've written them both down.",
+            "speak": "Two refusals in a row, Arthur. I've written them both down.",
+            "mood": 0,
+            "variant": "Arthur",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_e0ea537f",
+            "key": "Two refusals in a row, Ezra. I've written them both down.",
+            "speak": "Two refusals in a row, Ezra. I've written them both down.",
+            "mood": 0,
+            "variant": "Ezra",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_cf876f61",
+            "key": "Two refusals in a row, Mabel. I've written them both down.",
+            "speak": "Two refusals in a row, Mabel. I've written them both down.",
+            "mood": 0,
+            "variant": "Mabel",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_63de46bd",
+            "key": "Two refusals in a row, Jonah. I've written them both down.",
+            "speak": "Two refusals in a row, Jonah. I've written them both down.",
+            "mood": 0,
+            "variant": "Jonah",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_d463f1e4",
+            "key": "Two refusals in a row, {seat}. I've written them both down.",
+            "speak": "Two refusals in a row, sailor. I've written them both down.",
+            "mood": 0,
+            "variant": "*",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_bd2b6b83",
+            "key": "There's room on the page for one more. There's room in the sea for one more, too.",
+            "speak": "There's room on the page for one more. There's room in the sea for one more, too.",
+            "mood": 0,
+            "variant": "",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_c2177095",
+            "key": "No again, Arthur? Let me be very clear, so even you understand.",
+            "speak": "No again, Arthur? Let me be very clear, so even you understand.",
+            "mood": 1,
+            "variant": "Arthur",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_bff68cc9",
+            "key": "No again, Ezra? Let me be very clear, so even you understand.",
+            "speak": "No again, Ezra? Let me be very clear, so even you understand.",
+            "mood": 1,
+            "variant": "Ezra",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_c45b5765",
+            "key": "No again, Mabel? Let me be very clear, so even you understand.",
+            "speak": "No again, Mabel? Let me be very clear, so even you understand.",
+            "mood": 1,
+            "variant": "Mabel",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_c0867c6f",
+            "key": "No again, Jonah? Let me be very clear, so even you understand.",
+            "speak": "No again, Jonah? Let me be very clear, so even you understand.",
+            "mood": 1,
+            "variant": "Jonah",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_ffb6b974",
+            "key": "No again, {seat}? Let me be very clear, so even you understand.",
+            "speak": "No again, sailor? Let me be very clear, so even you understand.",
+            "mood": 1,
+            "variant": "*",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_3c81d160",
+            "key": "One more 'no', and you'll be swimming to the Promised Port.",
+            "speak": "One more 'no', and you'll be swimming to the Promised Port.",
+            "mood": 1,
+            "variant": "",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_a6aa8d90",
+            "key": "Twice, Arthur. That's my limit, give or take one.",
+            "speak": "Twice, Arthur. That's my limit, give or take one.",
+            "mood": 1,
+            "variant": "Arthur",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_a8ae2d04",
+            "key": "Twice, Ezra. That's my limit, give or take one.",
+            "speak": "Twice, Ezra. That's my limit, give or take one.",
+            "mood": 1,
+            "variant": "Ezra",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_e5e13ffa",
+            "key": "Twice, Mabel. That's my limit, give or take one.",
+            "speak": "Twice, Mabel. That's my limit, give or take one.",
+            "mood": 1,
+            "variant": "Mabel",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_1da2dfc2",
+            "key": "Twice, Jonah. That's my limit, give or take one.",
+            "speak": "Twice, Jonah. That's my limit, give or take one.",
+            "mood": 1,
+            "variant": "Jonah",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_05ddb441",
+            "key": "Twice, {seat}. That's my limit, give or take one.",
+            "speak": "Twice, sailor. That's my limit, give or take one.",
+            "mood": 1,
+            "variant": "*",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_546d64ea",
+            "key": "The 'one' is you. Over the rail. Think about it.",
+            "speak": "The 'one' is you. Over the rail. Think about it.",
+            "mood": 1,
+            "variant": "",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_d7ff7482",
+            "key": "Again?! Arthur, I have a plank. I have a sea. *hic*",
+            "speak": "Again?! Arthur, I have a plank. I have a sea. hic!",
+            "mood": 2,
+            "variant": "Arthur",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_67b0621e",
+            "key": "Again?! Ezra, I have a plank. I have a sea. *hic*",
+            "speak": "Again?! Ezra, I have a plank. I have a sea. hic!",
+            "mood": 2,
+            "variant": "Ezra",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_6ab45d76",
+            "key": "Again?! Mabel, I have a plank. I have a sea. *hic*",
+            "speak": "Again?! Mabel, I have a plank. I have a sea. hic!",
+            "mood": 2,
+            "variant": "Mabel",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_3e61fc4c",
+            "key": "Again?! Jonah, I have a plank. I have a sea. *hic*",
+            "speak": "Again?! Jonah, I have a plank. I have a sea. hic!",
+            "mood": 2,
+            "variant": "Jonah",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_a5371635",
+            "key": "Again?! {seat}, I have a plank. I have a sea. *hic*",
+            "speak": "Again?! sailor, I have a plank. I have a sea. hic!",
+            "mood": 2,
+            "variant": "*",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_95a0e944",
+            "key": "Say no once more and I'll introduce you to both.",
+            "speak": "Say no once more and I'll introduce you to both.",
+            "mood": 2,
+            "variant": "",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_81ed5c74",
+            "key": "Two NOs, Arthur. Two! I can count that high. Barely.",
+            "speak": "Two NOs, Arthur. Two! I can count that high. Barely.",
+            "mood": 2,
+            "variant": "Arthur",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_46caa1cc",
+            "key": "Two NOs, Ezra. Two! I can count that high. Barely.",
+            "speak": "Two NOs, Ezra. Two! I can count that high. Barely.",
+            "mood": 2,
+            "variant": "Ezra",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_9c5d0bb0",
+            "key": "Two NOs, Mabel. Two! I can count that high. Barely.",
+            "speak": "Two NOs, Mabel. Two! I can count that high. Barely.",
+            "mood": 2,
+            "variant": "Mabel",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_f69ef02e",
+            "key": "Two NOs, Jonah. Two! I can count that high. Barely.",
+            "speak": "Two NOs, Jonah. Two! I can count that high. Barely.",
+            "mood": 2,
+            "variant": "Jonah",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_850089f7",
+            "key": "Two NOs, {seat}. Two! I can count that high. Barely.",
+            "speak": "Two NOs, sailor. Two! I can count that high. Barely.",
+            "mood": 2,
+            "variant": "*",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_b06fcbb5",
+            "key": "One more and you're going overboard. I mean it. Mostly. *hic*",
+            "speak": "One more and you're going overboard. I mean it. Mostly. hic!",
+            "mood": 2,
+            "variant": "",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_c946e8d6",
+            "key": "TWICE! Arthur, you barnacle! You bilge rat!",
+            "speak": "TWICE! Arthur, you barnacle! You bilge rat!",
+            "mood": 3,
+            "variant": "Arthur",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_d621592a",
+            "key": "TWICE! Ezra, you barnacle! You bilge rat!",
+            "speak": "TWICE! Ezra, you barnacle! You bilge rat!",
+            "mood": 3,
+            "variant": "Ezra",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_09078cd6",
+            "key": "TWICE! Mabel, you barnacle! You bilge rat!",
+            "speak": "TWICE! Mabel, you barnacle! You bilge rat!",
+            "mood": 3,
+            "variant": "Mabel",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_2f8b16b2",
+            "key": "TWICE! Jonah, you barnacle! You bilge rat!",
+            "speak": "TWICE! Jonah, you barnacle! You bilge rat!",
+            "mood": 3,
+            "variant": "Jonah",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_89ee890b",
+            "key": "TWICE! {seat}, you barnacle! You bilge rat!",
+            "speak": "TWICE! sailor, you barnacle! You bilge rat!",
+            "mood": 3,
+            "variant": "*",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_edafa869",
+            "key": "One more 'no' and I throw you off this ship myself. With my own hands. *hic*",
+            "speak": "One more 'no' and I throw you off this ship myself. With my own hands. hic!",
+            "mood": 3,
+            "variant": "",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_ee24d316",
+            "key": "Do you know what we do with crew who say no, Arthur? Neither do I. We've never kept one long enough.",
+            "speak": "Do you know what we do with crew who say no, Arthur? Neither do I. We've never kept one long enough.",
+            "mood": 3,
+            "variant": "Arthur",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_c081e6de",
+            "key": "Do you know what we do with crew who say no, Ezra? Neither do I. We've never kept one long enough.",
+            "speak": "Do you know what we do with crew who say no, Ezra? Neither do I. We've never kept one long enough.",
+            "mood": 3,
+            "variant": "Ezra",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_56a328cc",
+            "key": "Do you know what we do with crew who say no, Mabel? Neither do I. We've never kept one long enough.",
+            "speak": "Do you know what we do with crew who say no, Mabel? Neither do I. We've never kept one long enough.",
+            "mood": 3,
+            "variant": "Mabel",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_35540b3e",
+            "key": "Do you know what we do with crew who say no, Jonah? Neither do I. We've never kept one long enough.",
+            "speak": "Do you know what we do with crew who say no, Jonah? Neither do I. We've never kept one long enough.",
+            "mood": 3,
+            "variant": "Jonah",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_4191a81d",
+            "key": "Do you know what we do with crew who say no, {seat}? Neither do I. We've never kept one long enough.",
+            "speak": "Do you know what we do with crew who say no, sailor? Neither do I. We've never kept one long enough.",
+            "mood": 3,
+            "variant": "*",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_051cc011",
+            "key": "One more, and we'll find out together.",
+            "speak": "One more, and we'll find out together.",
+            "mood": 3,
+            "variant": "",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_29a70997",
+            "key": "Twice, Arthur. I won't ask a third time.",
+            "speak": "Twice, Arthur. I won't ask a third time.",
+            "mood": 4,
+            "variant": "Arthur",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_ad2e7127",
+            "key": "Twice, Ezra. I won't ask a third time.",
+            "speak": "Twice, Ezra. I won't ask a third time.",
+            "mood": 4,
+            "variant": "Ezra",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_a7c821c5",
+            "key": "Twice, Mabel. I won't ask a third time.",
+            "speak": "Twice, Mabel. I won't ask a third time.",
+            "mood": 4,
+            "variant": "Mabel",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_24a0d7af",
+            "key": "Twice, Jonah. I won't ask a third time.",
+            "speak": "Twice, Jonah. I won't ask a third time.",
+            "mood": 4,
+            "variant": "Jonah",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_9f7b7c6e",
+            "key": "Twice, {seat}. I won't ask a third time.",
+            "speak": "Twice, sailor. I won't ask a third time.",
+            "mood": 4,
+            "variant": "*",
+            "source": "WarnRefuse"
+        },
+        {
+            "id": "cap_a4232949",
+            "key": "Too slow again, Arthur. That's two you've let slip.",
+            "speak": "Too slow again, Arthur. That's two you've let slip.",
+            "mood": 0,
+            "variant": "Arthur",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_1e1ccbdd",
+            "key": "Too slow again, Ezra. That's two you've let slip.",
+            "speak": "Too slow again, Ezra. That's two you've let slip.",
+            "mood": 0,
+            "variant": "Ezra",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_991956f9",
+            "key": "Too slow again, Mabel. That's two you've let slip.",
+            "speak": "Too slow again, Mabel. That's two you've let slip.",
+            "mood": 0,
+            "variant": "Mabel",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_9fdf0e73",
+            "key": "Too slow again, Jonah. That's two you've let slip.",
+            "speak": "Too slow again, Jonah. That's two you've let slip.",
+            "mood": 0,
+            "variant": "Jonah",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_488e4a38",
+            "key": "Too slow again, {seat}. That's two you've let slip.",
+            "speak": "Too slow again, sailor. That's two you've let slip.",
+            "mood": 0,
+            "variant": "*",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_225ff46c",
+            "key": "Let one more go by, and I'll have you thrown over the side. Politely.",
+            "speak": "Let one more go by, and I'll have you thrown over the side. Politely.",
+            "mood": 0,
+            "variant": "",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_7d87d987",
+            "key": "Asleep on my ship twice now, Arthur?",
+            "speak": "Asleep on my ship twice now, Arthur?",
+            "mood": 1,
+            "variant": "Arthur",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_d8f93ac7",
+            "key": "Asleep on my ship twice now, Ezra?",
+            "speak": "Asleep on my ship twice now, Ezra?",
+            "mood": 1,
+            "variant": "Ezra",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_f67566d7",
+            "key": "Asleep on my ship twice now, Mabel?",
+            "speak": "Asleep on my ship twice now, Mabel?",
+            "mood": 1,
+            "variant": "Mabel",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_354fcff5",
+            "key": "Asleep on my ship twice now, Jonah?",
+            "speak": "Asleep on my ship twice now, Jonah?",
+            "mood": 1,
+            "variant": "Jonah",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_a44cc4b2",
+            "key": "Asleep on my ship twice now, {seat}?",
+            "speak": "Asleep on my ship twice now, sailor?",
+            "mood": 1,
+            "variant": "*",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_829c61bc",
+            "key": "One more, and I'll wake you up. In the sea.",
+            "speak": "One more, and I'll wake you up. In the sea.",
+            "mood": 1,
+            "variant": "",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_d0be4e17",
+            "key": "Arthur! Twice you've stood there doing nothing! *hic*",
+            "speak": "Arthur! Twice you've stood there doing nothing! hic!",
+            "mood": 2,
+            "variant": "Arthur",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_deacc2ff",
+            "key": "Ezra! Twice you've stood there doing nothing! *hic*",
+            "speak": "Ezra! Twice you've stood there doing nothing! hic!",
+            "mood": 2,
+            "variant": "Ezra",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_667e5cf1",
+            "key": "Mabel! Twice you've stood there doing nothing! *hic*",
+            "speak": "Mabel! Twice you've stood there doing nothing! hic!",
+            "mood": 2,
+            "variant": "Mabel",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_cf6b1fef",
+            "key": "Jonah! Twice you've stood there doing nothing! *hic*",
+            "speak": "Jonah! Twice you've stood there doing nothing! hic!",
+            "mood": 2,
+            "variant": "Jonah",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_1b97c48a",
+            "key": "{seat}! Twice you've stood there doing nothing! *hic*",
+            "speak": "Sailor! Twice you've stood there doing nothing! hic!",
+            "mood": 2,
+            "variant": "*",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_2ca703ed",
+            "key": "Do nothing once more and you'll do it in the water.",
+            "speak": "Do nothing once more and you'll do it in the water.",
+            "mood": 2,
+            "variant": "",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_fff0180f",
+            "key": "I've seen anchors with more get-up-and-go, Arthur! Two orders, gone!",
+            "speak": "I've seen anchors with more get-up-and-go, Arthur! Two orders, gone!",
+            "mood": 3,
+            "variant": "Arthur",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_9b98a787",
+            "key": "I've seen anchors with more get-up-and-go, Ezra! Two orders, gone!",
+            "speak": "I've seen anchors with more get-up-and-go, Ezra! Two orders, gone!",
+            "mood": 3,
+            "variant": "Ezra",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_baa0fbbd",
+            "key": "I've seen anchors with more get-up-and-go, Mabel! Two orders, gone!",
+            "speak": "I've seen anchors with more get-up-and-go, Mabel! Two orders, gone!",
+            "mood": 3,
+            "variant": "Mabel",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_aeeff057",
+            "key": "I've seen anchors with more get-up-and-go, Jonah! Two orders, gone!",
+            "speak": "I've seen anchors with more get-up-and-go, Jonah! Two orders, gone!",
+            "mood": 3,
+            "variant": "Jonah",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_7e48486e",
+            "key": "I've seen anchors with more get-up-and-go, {seat}! Two orders, gone!",
+            "speak": "I've seen anchors with more get-up-and-go, sailor! Two orders, gone!",
+            "mood": 3,
+            "variant": "*",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_494363a3",
+            "key": "One more and you go the way of the anchor. Straight down. *hic*",
+            "speak": "One more and you go the way of the anchor. Straight down. hic!",
+            "mood": 3,
+            "variant": "",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_c07f28d8",
+            "key": "Two orders gone, Arthur. One more and so are you.",
+            "speak": "Two orders gone, Arthur. One more and so are you.",
+            "mood": 4,
+            "variant": "Arthur",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_4100898c",
+            "key": "Two orders gone, Ezra. One more and so are you.",
+            "speak": "Two orders gone, Ezra. One more and so are you.",
+            "mood": 4,
+            "variant": "Ezra",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_c6cb08ba",
+            "key": "Two orders gone, Mabel. One more and so are you.",
+            "speak": "Two orders gone, Mabel. One more and so are you.",
+            "mood": 4,
+            "variant": "Mabel",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_e17c7eba",
+            "key": "Two orders gone, Jonah. One more and so are you.",
+            "speak": "Two orders gone, Jonah. One more and so are you.",
+            "mood": 4,
+            "variant": "Jonah",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_dd153a71",
+            "key": "Two orders gone, {seat}. One more and so are you.",
+            "speak": "Two orders gone, sailor. One more and so are you.",
+            "mood": 4,
+            "variant": "*",
+            "source": "WarnExpired"
+        },
+        {
+            "id": "cap_21c0e9c9",
+            "key": "I did warn you, Arthur. Over you go.",
+            "speak": "I did warn you, Arthur. Over you go.",
+            "mood": 1,
+            "variant": "Arthur",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_8eb74051",
+            "key": "I did warn you, Ezra. Over you go.",
+            "speak": "I did warn you, Ezra. Over you go.",
+            "mood": 1,
+            "variant": "Ezra",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_73d21bf3",
+            "key": "I did warn you, Mabel. Over you go.",
+            "speak": "I did warn you, Mabel. Over you go.",
+            "mood": 1,
+            "variant": "Mabel",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_85d92ef7",
+            "key": "I did warn you, Jonah. Over you go.",
+            "speak": "I did warn you, Jonah. Over you go.",
+            "mood": 1,
+            "variant": "Jonah",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_d0f056be",
+            "key": "I did warn you, {seat}. Over you go.",
+            "speak": "I did warn you, sailor. Over you go.",
+            "mood": 1,
+            "variant": "*",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_dcff4e6e",
+            "key": "Man overboard! ...No? Nobody? Good. Goodbye, Arthur.",
+            "speak": "Man overboard! ...No? Nobody? Good. Goodbye, Arthur.",
+            "mood": 1,
+            "variant": "Arthur",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_c4db7546",
+            "key": "Man overboard! ...No? Nobody? Good. Goodbye, Ezra.",
+            "speak": "Man overboard! ...No? Nobody? Good. Goodbye, Ezra.",
+            "mood": 1,
+            "variant": "Ezra",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_a2eb514c",
+            "key": "Man overboard! ...No? Nobody? Good. Goodbye, Mabel.",
+            "speak": "Man overboard! ...No? Nobody? Good. Goodbye, Mabel.",
+            "mood": 1,
+            "variant": "Mabel",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_46c792f6",
+            "key": "Man overboard! ...No? Nobody? Good. Goodbye, Jonah.",
+            "speak": "Man overboard! ...No? Nobody? Good. Goodbye, Jonah.",
+            "mood": 1,
+            "variant": "Jonah",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_162e94e5",
+            "key": "Man overboard! ...No? Nobody? Good. Goodbye, {seat}.",
+            "speak": "Man overboard! ...No? Nobody? Good. Goodbye, sailor.",
+            "mood": 1,
+            "variant": "*",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_5ba1f7de",
+            "key": "I did say, Arthur. I did say. Over the side with you.",
+            "speak": "I did say, Arthur. I did say. Over the side with you.",
+            "mood": 1,
+            "variant": "Arthur",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_2ff78f86",
+            "key": "I did say, Ezra. I did say. Over the side with you.",
+            "speak": "I did say, Ezra. I did say. Over the side with you.",
+            "mood": 1,
+            "variant": "Ezra",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_0226f042",
+            "key": "I did say, Mabel. I did say. Over the side with you.",
+            "speak": "I did say, Mabel. I did say. Over the side with you.",
+            "mood": 1,
+            "variant": "Mabel",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_0f1ad6be",
+            "key": "I did say, Jonah. I did say. Over the side with you.",
+            "speak": "I did say, Jonah. I did say. Over the side with you.",
+            "mood": 1,
+            "variant": "Jonah",
+            "source": "LastWord"
+        },
+        {
+            "id": "cap_2d7751ab",
+            "key": "I did say, {seat}. I did say. Over the side with you.",
+            "speak": "I did say, sailor. I did say. Over the side with you.",
+            "mood": 1,
+            "variant": "*",
+            "source": "LastWord"
+        },
+        {
             "id": "cap_f463e733",
             "key": "\"{task}.\" You said it was done, Arthur. It wasn't.",
             "speak": "\"{task}.\" You said it was done, Arthur. It wasn't.",

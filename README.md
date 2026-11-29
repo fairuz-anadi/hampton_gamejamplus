@@ -112,32 +112,36 @@ The systems spawn on their own when `Ship.unity`, or any scene whose name ends i
 | The bridge chart | `UI/ChartView.cs`: "E Study the chart" at the chart table opens `Art/Textures/BridgeChart.png` full screen. |
 | A part's title card | `UI/PartCard.cs` listens to `GameEvents.StateChanged`, closes the screen in a circle, shows the part's card (`Art/UI/Resources/PartCards`) and freezes time. Check `PartCard.IsShowing` before starting anything a player should see (the Captain's director already waits for it). |
 | The upper decks | `ShipDeckBuilder` builds two cabin floors and an open top deck (lifeboats, second funnel, vents, deckhouse) over the deck you play on. They have no colliders. Each 8 m bay has a `RoofFade`, so the floors over the player and the camera cut away. The follow camera can't see them (no colliders), so `Environment/ShipCeiling.cs` treats the superstructure as solid for `AutoFollowCamera` only, which stops it rising through the ceiling. Keep its numbers in step with `ShipDeckBuilder`. |
-| Work animations (Rabib) | `ThirdPerson/CrewVisual.cs` plays a loop that fits the job in the animator's "Push" state, through a per-actor override: shovel at the Boiler (with the boiler room's shovel in the right hand), lever pull at the Doors, hand over hand at the Wheel, Morse key at the Wireless, kneeling repair at anything broken, and loops for the bots' chores. The clips are in `Resources/WorkAnimations`, built by **Port → Build Work Animations** (`Editor/WorkAnimationsBuilder.cs`). The library has no shovel, lever, wheel or Morse clip, so those are keyed as humanoid muscles on top of the idle. **Port → Preview Work Animations** renders them to `Logs/WorkPreview/`. `Stations/Doors.cs` swings `Lever_A`/`Lever_B` on their bases while someone pulls. |
+| Work animations (Rabib) | `ThirdPerson/CrewVisual.cs` plays a loop that fits the job in the animator's "Push" state, through a per-actor override: shovel at the Boiler (with the boiler room's shovel in the right hand), lever pull at the Doors, hand over hand at the Wheel, Morse key at the Wireless, kneeling repair at anything broken, and loops for the bots' chores. The clips are in `Resources/WorkAnimations`, built by **Port → Build Work Animations** (`Editor/WorkAnimationsBuilder.cs`). The library has no shovel, lever, wheel or Morse clip, so each of those is a few keys: a whole-body pose sampled from a library clip (Idle_Loop, or Sword_Attack's stance for the shovel) with arm and chest muscles set on top. The comment above the poses in the builder lists which way each muscle goes on this rig, read off real library poses. **Port → Preview Work Animations** renders them to `Logs/WorkPreview/`, and `-executeMethod WorkAnimationsPreview.BuildAndRender` rebuilds and renders them headless, with the editor closed. `Stations/Doors.cs` swings `Lever_A`/`Lever_B` on their bases while someone pulls. |
 
 The orders are `OrderData` assets in `Data/Resources/Orders`, issued in file-name order (`01_…` to `12_…`). Create new ones from **Create → Port → Order**.
 
-## Where we left off (Rabib, 26 Nov 2026)
+## Where we left off (Rabib, 29 Nov 2026)
 
-**Done and pushed**
+**Done and pushed (26 Nov)**
 - **Man Overboard ending:** three ordinary orders refused or let run out in a row, a warning after two, off orders excused, and co-op players thrown off one at a time. The film has the Captain's shove and the fall into the sea. See the "Thrown overboard" row above.
 - **Readability and settings:** the cinematic subtitles have an outline, a drop shadow and a dark backing. The pause menu Settings are sliders. The trust card pops up with a sound.
 - **Camera:** it stays under the ceiling (`ShipCeiling`).
 - **Work animations and moving door levers:** first version (see the row above).
 
-**Broken right now: the work animations**
-- The shovel floats beside the player instead of sitting in their hand.
-- The keyed poses (shovel, lever, wheel, Morse) look wrong. They were written as muscle numbers without being able to watch them.
+**Done 29 Nov, not yet seen in Play mode**
+- **Work animations fixed.** These were checked on the preview's contact sheets only.
+  - The shovel sits in the right hand. `CrewVisual.PlaceShovel` finds the palm from the finger bones, and the `Shovel...` constants at the top of `CrewVisual.cs` tune it.
+  - The shovel, lever, wheel and Morse loops are rebuilt from real library poses. The old ones keyed the arms and spine the wrong way round for this rig, and swung the legs.
+  - The preview now shows the poses. Before, the body mesh stayed in a T-pose because nothing re-skinned it.
+- **The Captain's new lines are ready to record.** The line list (`Tools/captain_voice/lines.json`) is exported again. `make_captain_voice.py` now records the warnings and his last word right after the story lines. The Overboard epilogue is left out of recording, like the other epilogues.
+- **All 12 headless check suites pass**, including the Balance Report. Two needed fixes:
+  - **Bot checks:** each crew member's work-loop override of the animator controller had no name, so the check didn't recognise it. The override now carries the CrewCinematic controller's name.
+  - **Movement checks:** they still tested the camera swinging behind the player by itself. Since the mouse camera, it only turns with the mouse. The checks now switch mouse look off and test the swing mode, so the mouse-look camera has no check.
 
 **Next time, in this order**
-1. Open Unity. `WorkAnimationsPreview` runs by itself once (or use **Port → Preview Work Animations**) and writes contact sheets of each loop, plus library clips to borrow from and their muscle values (`muscles.txt`), to `Logs/WorkPreview/`.
-2. Rebuild the four keyed loops from real poses: take muscle values from library clips at chosen frames (`muscles.txt`), e.g. PickUp_Table's low bend for the scoop, Push_Loop's arms for the lever and the wheel, Interact's reach for the key. Then run **Port → Build Work Animations** and preview again.
-3. Fix the shovel grip: `ShovelGrip`, `ShovelGripEuler` and `ShovelGripUpHandle` at the top of `CrewVisual.cs`. The preview shows the grip on the shovel sheet.
-4. Play-test what's never been seen in Play mode:
+1. Play-test what's never been seen in Play mode:
+   - the work loops at their real stations: does the shovel reach the coal, the hands reach the lever and the wheel, the right hand reach the Morse key? Tune the numbers in `WorkAnimationsBuilder.cs`, then run `-executeMethod WorkAnimationsPreview.BuildAndRender` with the editor closed.
    - the Overboard film's framing (`RailX`, `RailTop` and `SwimDepth` in `EndingCinematic.Overboard()`)
    - the lever swing (Doors Inspector: pull angle, seconds)
-   - the camera under the ceiling indoors
+   - the camera under the ceiling indoors, with mouse look on
    - a two-player run where one player gets thrown off
-5. Record the Captain's new lines (the warnings, his last word, the Overboard epilogue in `CaptainScript`). They're text only for now. A recorded splash could replace the generated one in `Audio/SplashSound.cs`.
+2. Samprity: record the Captain's new lines: 29 recordings, about 1,600 characters, the two-"no" warnings (`WarnRefuse`, `WarnExpired`) and his `LastWord`. Run `python -I Tools/make_captain_voice.py --generate --voice George`, then **Port > Samprity > Build Captain Voice Bank**. A recorded splash could replace the generated one in `Audio/SplashSound.cs`.
 
 ## Debug keys (Editor and Development builds only)
 

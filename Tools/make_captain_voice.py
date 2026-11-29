@@ -60,7 +60,7 @@ MOODS = {
 }
 # Recorded in this order, so if the month's credits run short it's the chatter that waits, not the story.
 PRIORITY = ["Order", "Part1Start", "Part2Start", "RevealLine", "Monologue", "MonologueLost", "IcebergCall", "MoodStart",
-            "FakeNoticed", "ReportDone", "Refuse", "Expired", "Slip", "Praise", "IceWarningDelivered", "DoorFour",
+            "FakeNoticed", "LastWord", "WarnRefuse", "WarnExpired", "ReportDone", "Refuse", "Expired", "Slip", "Praise", "IceWarningDelivered", "DoorFour",
             "PrivateLines", "SuspiciousLines", "Rambles", "Tutorial", "Talk"]
 
 

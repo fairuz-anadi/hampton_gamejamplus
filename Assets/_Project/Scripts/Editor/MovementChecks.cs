@@ -56,6 +56,9 @@ public static class MovementChecks
         }
 
         mover.readOwnInput = false;
+        // These checks are for the camera that swings itself behind the player. With mouse look on (the default
+        // since the mouse camera) it only turns when the mouse does, so test the swing mode.
+        cam.mouseLook = false;
         float maxYawSpeed = cam.recenterSpeed * 1.05f;
         bool all = true;
 
