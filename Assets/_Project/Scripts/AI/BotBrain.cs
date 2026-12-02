@@ -242,9 +242,13 @@ public class BotBrain : MonoBehaviour, ICrewActor
         if (!IsStoker && TickIceWarning()) return;
 
         StopWorking();
-        // Anadi: the Captain's orders go to the players now, so an idle bot does the ship's chores before loitering.
+        // Nothing urgent: a chat with a crewmate (BotSocial), else the ship's chores, else a moment's rest, when it
+        // may strike up a chat. (Anadi: the Captain's orders go to the players now, so idle bots keep the ship busy.)
+        if (BotSocial.Tick(this)) { Activity = "talking with a crewmate"; return; }
         if (BotChores.Tick(this)) { Activity = "doing chores"; return; }
         Activity = "idle";
+        BotSocial.Offer(this);
+        if (BotSocial.IsChatting(this)) return; // just started one: walk over next think
         Wander();
     }
 

@@ -21,5 +21,9 @@ Not yet tested in Play mode: open the project and check each one.
 - **Ship roll:** the camera rides the swell, 0.45° in Part 1 up to 1.2° in Part 3 (`Environment/ShipRoll.cs`; `ShipRoll.Enabled = false` turns it off).
 - **Consequence notes (after Detroit):** "The crew will remember that." and similar slide in when an answer moves a meter by 4 or more (`UI/RememberNotes.cs`).
 
+## A livelier crew
+- **More chores:** 7 more chore spots, added at runtime (no prefab change): saloon coffee table and side table, a picture to straighten, the mess table, the galley fridge, a starboard bunk, a stokehold valve (`AI/BotChores.cs`). Breaks between chores are 0.8-2.2 s instead of 2-5 s, and a bot doesn't repeat the chore it just did.
+- **Bots talk to each other:** a free bot sometimes walks over to a free crewmate within 9 m; they meet halfway, face each other and play the talking gesture (`CrewGestures.talk`) for 6-10 s, then go back to work, with a 18-40 s gap before their next chat (`AI/BotSocial.cs`). Anything urgent (an order, a repair, an ice warning, a whisper to the player) ends a chat at once. `BotSocial.Enabled = false` turns it off.
+
 ## Work animations
 Rabib's keyed loops and two-handed shovel grip are untouched. To use motion capture instead, drop Mixamo clips (FBX for Unity, Without Skin, In Place) into `Art/ThirdParty/Mixamo/Work`: `Editor/WorkClipImporter.cs` copies each to `Art/Animations/Work/Mocap_*.anim` and uses it for its job (by file name). It never changes `WorkAnimationsBuilder` or the `Work_*.anim` files; **Build Work Animations** puts the keyed loops back, **Port → Use Mixamo Work Clips** puts the clips back. Add Mixamo to the credits once clips are in.
