@@ -175,8 +175,9 @@ public class CaptainTalk : MonoBehaviour
         }
         lineText.text = text.Substring(0, (int)shownChars);
         bool done = shownChars >= text.Length;
-        string key = HudText.KeyFor(HudText.Key.Interact, talker);
-        moreText.text = !done ? "" : page < pages.Length - 1 ? $"{key}  more" : $"{key}  done";
+        pageDone = done;
+        keyText.text = HudText.KeyFor(HudText.Key.Interact, talker);
+        moreText.text = page < pages.Length - 1 ? "Next" : "Close";
     }
 
     static int Mood => CaptainDirector.Instance != null ? Mathf.Clamp(CaptainDirector.Instance.Mood, 0, 4) : 0;
@@ -250,6 +251,10 @@ public class CaptainTalk : MonoBehaviour
             local.y = Mathf.Clamp(local.y, -half.y + 260f, half.y - bubble.sizeDelta.y - 320f);
             bubble.anchoredPosition = Vector2.Lerp(bubble.anchoredPosition, local, 1f - Mathf.Exp(-dt * 14f));
 
+            // The continue prompt fades in once the page is typed out, its arrow nudging right.
+            continueGroup.alpha = Mathf.MoveTowards(continueGroup.alpha, pageDone ? 1f : 0f, dt * 6f);
+            arrow.anchoredPosition = new Vector2(-14f + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3.2f)) * 5f, 0f);
+
             // Part 2: the words won't sit still. Part 3: dead still.
             float act = GameManager.Instance != null && GameManager.Instance.State == GameState.Part2 ? Mathf.Clamp01(Mood / 3f) : 0f;
             float t = Time.unscaledTime;
@@ -289,72 +294,131 @@ public class CaptainTalk : MonoBehaviour
         Box(prompt, "Back", new Color(0.03f, 0.04f, 0.07f, 0.72f), Vector2.zero, new Vector2(380f, 48f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
         promptText = Label(prompt, F(theme ? theme.body : null), 24, new Color(0.97f, 0.93f, 0.84f), Vector2.zero, new Vector2(360f, 44f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f));
 
-        // His speech bubble: the crew's paper, a little larger, with his title in brass-red.
+        // His dialogue panel (mentor, incubation: "the dialogue box should be better"): a dark navy card with rounded
+        // corners, a brass edge and a soft shadow, his portrait in a round brass frame, his name in brass capitals over
+        // a thin rule, his words in large upright cream type, and a keycap prompt that bobs once the page is typed.
         bubble = new GameObject("Bubble", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
         bubble.SetParent(canvasRect, false);
-        bubble.sizeDelta = new Vector2(560f, 150f);
+        bubble.sizeDelta = new Vector2(PanelW, 170f);
         bubble.pivot = new Vector2(0.5f, 0f);
         bubbleGroup = bubble.GetComponent<CanvasGroup>();
         bubbleGroup.alpha = 0f;
         bubbleGroup.blocksRaycasts = false;
-        var paper = new Color(0.97f, 0.93f, 0.84f, 0.97f);
         var bottom = new Vector2(0.5f, 0f);
-        Box(bubble, "Tail", paper, new Vector2(-180f, 14f), new Vector2(26f, 26f), bottom, new Vector2(0.5f, 0.5f)).rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        paperRect = Box(bubble, "Paper", paper, new Vector2(0f, 20f), new Vector2(560f, 136f), bottom, bottom).rectTransform;
-        ruleRect = Box(bubble, "Rule", new Color(0.55f, 0.2f, 0.15f, 0.5f), new Vector2(-150f, 124f), new Vector2(220f, 2f), bottom, new Vector2(0.5f, 0.5f)).rectTransform;
 
-        var ink = new Color(0.23f, 0.16f, 0.11f);
-        var title = Label(bubble, F(theme ? theme.body : null), 18, new Color(0.55f, 0.2f, 0.15f), new Vector2(-150f, 138f), new Vector2(240f, 24f), TextAnchor.MiddleLeft, bottom);
+        shadowRect = Rounded(bubble, "Shadow", new Color(0f, 0f, 0f, 0.55f), true);
+        // The tail: a brass-edged diamond under the panel's left side, pointing down at him.
+        var tailEdge = Box(bubble, "TailEdge", Brass, new Vector2(TailX, 20f), new Vector2(30f, 30f), bottom, new Vector2(0.5f, 0.5f));
+        tailEdge.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        borderRect = Rounded(bubble, "Border", Brass, false);
+        var tail = Box(bubble, "Tail", Navy, new Vector2(TailX, 22.5f), new Vector2(26f, 26f), bottom, new Vector2(0.5f, 0.5f));
+        tail.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        paperRect = Rounded(bubble, "Panel", Navy, false);
+        // A faint lighter band along the top, so the card reads as lit from above.
+        sheenRect = Rounded(bubble, "Sheen", new Color(1f, 1f, 1f, 0.05f), false);
+
+        var title = Label(bubble, F(theme ? theme.title : null), 22, Brass, Vector2.zero, new Vector2(300f, 28f), TextAnchor.MiddleLeft, bottom);
         title.text = "THE CAPTAIN";
         titleRect = title.rectTransform;
+        ruleRect = Box(bubble, "Rule", new Color(Brass.r, Brass.g, Brass.b, 0.55f), Vector2.zero, new Vector2(300f, 2f), bottom, new Vector2(0.5f, 0.5f)).rectTransform;
         // Typed from the top left, so the words don't climb the box as more lines arrive.
-        lineText = Label(bubble, F(theme ? theme.italic : null), 26, ink, new Vector2(0f, 74f), new Vector2(LineWidth, 80f), TextAnchor.UpperLeft, bottom);
+        lineText = Label(bubble, F(theme ? theme.body : null), 28, Cream, Vector2.zero, new Vector2(LineWidth, 80f), TextAnchor.UpperLeft, bottom);
         lineText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        lineText.lineSpacing = 1.08f;
         lineRect = lineText.rectTransform;
         lineHome = lineRect.anchoredPosition;
-        moreText = Label(bubble, F(theme ? theme.body : null), 18, new Color(0.45f, 0.36f, 0.28f), new Vector2(190f, 34f), new Vector2(140f, 22f), TextAnchor.MiddleRight, bottom);
 
-        // His face, top left of the paper (the portrait from Resources/CaptainSet).
+        // "E  Next" in the bottom right corner: a keycap pill and the word, with a small arrow that bobs.
+        promptRect = new GameObject("Continue", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+        promptRect.SetParent(bubble, false);
+        promptRect.anchorMin = promptRect.anchorMax = bottom;
+        promptRect.sizeDelta = new Vector2(190f, 34f);
+        continueGroup = promptRect.GetComponent<CanvasGroup>();
+        continueGroup.alpha = 0f;
+        var cap = Rounded(promptRect, "Keycap", new Color(Cream.r, Cream.g, Cream.b, 0.95f), false);
+        cap.anchorMin = cap.anchorMax = new Vector2(0f, 0.5f);
+        cap.pivot = new Vector2(0f, 0.5f);
+        cap.anchoredPosition = new Vector2(30f, 0f);
+        cap.sizeDelta = new Vector2(38f, 30f);
+        keyText = Label(cap, F(theme ? theme.body : null), 18, Navy, Vector2.zero, new Vector2(38f, 30f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f));
+        moreText = Label(promptRect, F(theme ? theme.body : null), 22, Cream, new Vector2(20f, 0f), new Vector2(110f, 30f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f));
+        arrow = Box(promptRect, "Arrow", Brass, new Vector2(-14f, 0f), new Vector2(10f, 10f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f)).rectTransform;
+        arrow.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+        // His face in a round brass frame at the top left (the portrait from Resources/CaptainSet).
         var set = CaptainSet.Load();
         if (set != null && set.portrait != null)
         {
+            avatarFrame = Box(bubble, "AvatarFrame", Brass, Vector2.zero, new Vector2(AvatarSize + 6f, AvatarSize + 6f), bottom, new Vector2(0.5f, 0.5f)).rectTransform;
+            avatarFrame.GetComponent<Image>().sprite = UiShapes.Circle;
+            var mask = Box(avatarFrame, "Mask", new Color(0.12f, 0.15f, 0.22f), Vector2.zero, new Vector2(AvatarSize, AvatarSize), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+            mask.sprite = UiShapes.Circle;
+            mask.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             avatar = new GameObject("Avatar", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            avatar.transform.SetParent(bubble, false);
+            avatar.transform.SetParent(mask.transform, false);
             avatar.sprite = set.portrait;
             avatar.preserveAspect = true;
             avatar.raycastTarget = false;
             var r = avatar.rectTransform;
-            r.anchorMin = r.anchorMax = bottom;
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
             r.pivot = new Vector2(0.5f, 0.5f);
-            r.sizeDelta = new Vector2(AvatarSize, AvatarSize);
+            r.sizeDelta = new Vector2(AvatarSize * 1.12f, AvatarSize * 1.12f);
         }
         FitPage("");
     }
 
-    const float AvatarSize = 66f;
+    static readonly Color Navy = new Color(0.075f, 0.095f, 0.15f, 0.96f);
+    static readonly Color Brass = new Color(0.86f, 0.68f, 0.34f);
+    static readonly Color Cream = new Color(0.97f, 0.94f, 0.87f);
+    const float PanelW = 700f, AvatarSize = 92f, Pad = 24f, TailX = -230f;
     // With his face at the left, the title and his words start further right.
-    const float LineWidth = 430f, LineX = 38f, TitleX = -74f;
-    RectTransform paperRect, ruleRect, titleRect;
+    const float TextLeft = Pad + AvatarSize + 26f, LineWidth = PanelW - TextLeft - Pad - 6f;
+    RectTransform paperRect, ruleRect, titleRect, shadowRect, borderRect, sheenRect, avatarFrame, promptRect, arrow;
+    CanvasGroup continueGroup;
+    Text keyText;
+    bool pageDone;
     Image avatar;
 
+    static RectTransform Rounded(RectTransform parent, string name, Color c, bool soft)
+    {
+        var img = UiShapes.Panel(parent, name, c, soft);
+        var r = img.rectTransform;
+        r.anchorMin = r.anchorMax = new Vector2(0.5f, 0f);
+        r.pivot = new Vector2(0.5f, 0f);
+        return r;
+    }
+
     /// <summary>
-    /// Sizes the paper to the whole page before it types out, so it never grows mid-line and a long page never spills
-    /// out of it: the title and rule ride the top edge, the "E more" hint stays in the bottom corner.
+    /// Sizes the panel to the whole page before it types out, so it never grows mid-line and a long page never spills
+    /// out of it: the name and rule ride the top edge, the continue prompt sits in the bottom right corner.
     /// </summary>
     void FitPage(string page)
     {
         if (paperRect == null) return;
         float h = lineText.cachedTextGeneratorForLayout.GetPreferredHeight(page, lineText.GetGenerationSettings(new Vector2(LineWidth, 0f))) / lineText.pixelsPerUnit;
-        h = Mathf.Max(34f, h);
-        float paperH = Mathf.Max(136f, h + 84f);
-        paperRect.sizeDelta = new Vector2(560f, paperH);
-        titleRect.anchoredPosition = new Vector2(TitleX, 20f + paperH - 18f);
-        ruleRect.anchoredPosition = new Vector2(TitleX, 20f + paperH - 32f);
-        if (avatar != null) avatar.rectTransform.anchoredPosition = new Vector2(-280f + 16f + AvatarSize * 0.5f, 20f + paperH - 12f - AvatarSize * 0.5f);
+        h = Mathf.Max(36f, h);
+        const float top = 74f, foot = 54f; // room for the name above the words and the prompt below them
+        float panelH = Mathf.Max(AvatarSize + Pad * 2f + 10f, h + top + foot);
+        float baseY = 22f, left = -PanelW * 0.5f;
+
+        paperRect.anchoredPosition = new Vector2(0f, baseY);
+        paperRect.sizeDelta = new Vector2(PanelW, panelH);
+        borderRect.anchoredPosition = new Vector2(0f, baseY - 2f);
+        borderRect.sizeDelta = new Vector2(PanelW + 4f, panelH + 4f);
+        sheenRect.anchoredPosition = new Vector2(0f, baseY + panelH - 30f);
+        sheenRect.sizeDelta = new Vector2(PanelW - 8f, 26f);
+        shadowRect.anchoredPosition = new Vector2(8f, baseY - 14f);
+        shadowRect.sizeDelta = new Vector2(PanelW + 30f, panelH + 26f);
+
+        float textCx = left + TextLeft + LineWidth * 0.5f;
+        titleRect.anchoredPosition = new Vector2(left + TextLeft + 150f, baseY + panelH - Pad - 12f);
+        ruleRect.anchoredPosition = new Vector2(left + TextLeft + 150f, baseY + panelH - Pad - 32f);
+        if (avatarFrame != null) avatarFrame.anchoredPosition = new Vector2(left + Pad + AvatarSize * 0.5f, baseY + panelH - Pad - AvatarSize * 0.5f);
         lineRect.sizeDelta = new Vector2(LineWidth, h);
-        lineHome = new Vector2(LineX, 20f + paperH - 44f - h * 0.5f);
+        lineHome = new Vector2(textCx, baseY + panelH - top - h * 0.5f);
         lineRect.anchoredPosition = lineHome;
-        bubble.sizeDelta = new Vector2(560f, paperH + 20f);
+        promptRect.anchoredPosition = new Vector2(PanelW * 0.5f - 110f, baseY + 26f);
+        bubble.sizeDelta = new Vector2(PanelW, panelH + baseY);
     }
 
     static Image Box(RectTransform parent, string name, Color c, Vector2 pos, Vector2 size, Vector2 anchor, Vector2 pivot)

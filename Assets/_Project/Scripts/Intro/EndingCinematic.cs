@@ -853,7 +853,7 @@ public class EndingCinematic : MonoBehaviour
         lineGroup = Group("Line", out var lineRect);
         lineRect.anchorMin = lineRect.anchorMax = new Vector2(0.5f, 0.5f);
         lineRect.anchoredPosition = new Vector2(0f, -40f);
-        lineText = Label(lineRect, F(theme ? theme.italic : null), 38, ink);
+        lineText = Label(lineRect, F(theme ? theme.italic : null), 40, ink);
         // The film can be bright (sky, ice, sea): outline, drop shadow and a soft dark backing keep the line readable.
         TextLegibility.Ink(lineText);
         lineBacking = TextLegibility.Backing(lineText);

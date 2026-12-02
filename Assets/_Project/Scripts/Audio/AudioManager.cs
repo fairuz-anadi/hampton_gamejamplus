@@ -159,6 +159,7 @@ public class AudioManager : MonoBehaviour
         StokerBrain.Sabotaged += OnSabotaged;
         MusterVote.VoteStarted += OnVoteStarted;
         ChoiceFeedback.CardOpened += OnChoiceCard;
+        ChoiceFeedback.MetersMoved += OnMetersMoved;
         MutinyWatch.ThrownOverboard += OnThrownOverboard;
     }
 
@@ -178,6 +179,7 @@ public class AudioManager : MonoBehaviour
         StokerBrain.Sabotaged -= OnSabotaged;
         MusterVote.VoteStarted -= OnVoteStarted;
         ChoiceFeedback.CardOpened -= OnChoiceCard;
+        ChoiceFeedback.MetersMoved -= OnMetersMoved;
         MutinyWatch.ThrownOverboard -= OnThrownOverboard;
     }
 
@@ -266,15 +268,31 @@ public class AudioManager : MonoBehaviour
     void OnOrderResolved(ActiveOrder o, Choice choice)
     {
         bool human = o.Assignee != null && !o.Assignee.IsBot;
-        if (choice == Choice.Obey) PlayUi(bank.success, human ? 0.6f : 0.3f);
+        // A player's own answer gets the meters' good/bad sting instead (OnMetersMoved): a cheerful chime for obeying
+        // a wicked order would say the opposite of what the meters do.
+        if (choice == Choice.Obey && !human) PlayUi(bank.success, 0.3f);
         else if (choice == Choice.Refuse) PlayVoice(bank.refuseHm, 0.8f); // the Captain's displeased "hm"
     }
 
-    /// <summary>The meters card (Captain's Trust, Ship Safety, Crew Trust) pops up: a paper slap and a low bell.</summary>
-    void OnChoiceCard()
+    /// <summary>The meters card (Captain's Trust, Ship Safety, Crew Trust) pops up: a paper slap.</summary>
+    void OnChoiceCard() => PlayUi(bank.paper, 0.75f);
+
+    /// <summary>
+    /// A player's answer moved the meters (the card or the small note): a rising chime when they went up overall, a
+    /// falling "wrong" sting when they went down, a tick when nothing changed (mentor: make it clear it was good or bad).
+    /// </summary>
+    void OnMetersMoved(int net)
     {
-        PlayUi(bank.paper, 0.75f);
-        PlayUi(bank.orderBell, 0.4f, 0.75f);
+        if (net > 0) PlayUi(UiStingers.Good, 0.75f);
+        else if (net < 0) PlayUi(UiStingers.Bad, 0.85f);
+        else PlayUi(UiStingers.Neutral, 0.5f);
+    }
+
+    /// <summary>A door lever hits the bottom of its stroke (Doors).</summary>
+    public void PlayLeverClunk(Vector3 at)
+    {
+        if (bank == null) return;
+        PlayAt(UiStingers.Clunk, at, 0.7f, bank.stations, pitch: Random.Range(0.92f, 1.08f));
     }
 
     /// <summary>Co-op: a player goes over the side while the rest sail on. A scuffle at the rail, then the splash.</summary>

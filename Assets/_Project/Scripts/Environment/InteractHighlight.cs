@@ -25,6 +25,10 @@ public class InteractHighlight : MonoBehaviour
         foreach (var r in GetComponentsInChildren<MeshRenderer>())
         {
             if (r.name == "StatusLight") continue; // the bulb already glows
+            // Not the fire inside the furnace (flames, coal bed, firebrick lining) or the rivets: outlined, they'd read as UI.
+            if (r.name.StartsWith("Lining") || r.name == "Rivet") continue;
+            var up = r.transform.parent;
+            if (up != null && (up.name == "Flames" || up.name == "CoalBed")) continue;
             var mats = r.sharedMaterials;
             var withOutline = new Material[mats.Length + 1];
             mats.CopyTo(withOutline, 0);

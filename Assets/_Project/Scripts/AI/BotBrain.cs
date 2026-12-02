@@ -88,6 +88,11 @@ public class BotBrain : MonoBehaviour, ICrewActor
     StationType? goal;
     Vector3 goalSpot;
     float arrivedAt = -1f;
+    // The work spot's own facing (a WorkSpot_* marker's yaw), so a bot works facing the job, not the station's centre.
+    float? goalYaw;
+    float seekingSince = -1f;
+    /// <summary>Seconds a bot keeps walking to its work spot before settling for anywhere within stationRange.</summary>
+    const float SpotPatience = 3f;
     Station workingAt;
     Wheel steeringAt;
 
@@ -516,17 +521,24 @@ public class BotBrain : MonoBehaviour, ICrewActor
             goal = type;
             goalSpot = StationSpot(type);
             arrivedAt = -1f;
+            seekingSince = Time.time;
         }
 
         var st = StationRegistry.Get(type);
-        bool there = BotMover.FlatDistance(transform.position, goalSpot) <= 0.5f ||
-                     (st != null && BotMover.FlatDistance(transform.position, st.Position) <= stationRange);
+        // On the work spot, or (only after trying for a few seconds, say when the spot is blocked) anywhere close by.
+        // Stopping the moment it came within stationRange left bots working beside the coal chute or the lever bank's
+        // end, facing the station's middle: their work loop then looked like shoving a wall (mentor, incubation).
+        bool onSpot = BotMover.FlatDistance(transform.position, goalSpot) <= 0.5f;
+        bool settle = arrivedAt >= 0f || Time.time - seekingSince > SpotPatience;
+        bool there = onSpot || (settle && st != null && BotMover.FlatDistance(transform.position, st.Position) <= stationRange);
         if (st == null && goalSpot == transform.position) there = true;
 
         if (there)
         {
             Mover.Stop();
-            if (st != null) Face(st.Position);
+            // On its spot, face the way the spot faces (into the boiler, the levers, the desk); elsewhere, the station.
+            if (onSpot && goalYaw.HasValue) FaceYaw(goalYaw.Value);
+            else if (st != null) Face(st.Position);
             if (arrivedAt < 0f) arrivedAt = Time.time;
             return true;
         }
@@ -543,6 +555,7 @@ public class BotBrain : MonoBehaviour, ICrewActor
     Vector3 StationSpot(StationType type)
     {
         var st = StationRegistry.Get(type);
+        goalYaw = null;
         if (st == null) return transform.position;
 
         if (st is Component c)
@@ -553,7 +566,11 @@ public class BotBrain : MonoBehaviour, ICrewActor
             // Take the other spot if someone's already standing on ours.
             var other = mine == a ? b : a;
             if (mine != null && other != null && SomeoneOn(mine.position)) mine = other;
-            if (mine != null) return BotMover.OnNavMesh(mine.position);
+            if (mine != null)
+            {
+                goalYaw = mine.eulerAngles.y;
+                return BotMover.OnNavMesh(mine.position);
+            }
         }
 
         float angle = Seat * 90f + 45f;
@@ -601,6 +618,9 @@ public class BotBrain : MonoBehaviour, ICrewActor
         var p = BotMover.OnNavMesh(Home + new Vector3(Random.Range(-wanderRadius, wanderRadius), 0f, Random.Range(-wanderRadius, wanderRadius)));
         if (Mathf.Abs(p.y - Home.y) < 0.5f) Mover.GoTo(p, 0.4f); // stay on the deck, not on top of a crate
     }
+
+    void FaceYaw(float yaw) =>
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.Euler(0f, yaw, 0f), 540f * thinkInterval);
 
     void Face(Vector3 point)
     {

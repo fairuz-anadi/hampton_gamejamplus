@@ -36,7 +36,18 @@ public class Doors : Station
         public Transform pivot;
         public Quaternion rest;
         public float angle, phase;
+        // The visual cue (mentor, incubation: "the levers go up and down but nothing shows it"): the knob glows from
+        // red to green as it comes down, a lamp beside it is lit while someone's on it, and an arrow over it points
+        // the way it's moving. A clunk at the bottom of each pull.
+        public Material knob, lamp, arrow;
+        public Transform arrowT;
+        public bool bottomed;
+        public bool manned;
     }
+
+    static readonly Color KnobUp = new Color(0.85f, 0.12f, 0.08f), KnobDown = new Color(0.25f, 0.95f, 0.35f);
+    static readonly Color LampOff = new Color(0.25f, 0.05f, 0.04f), LampOn = new Color(0.3f, 1f, 0.4f);
+    static readonly Color ArrowDown = new Color(0.35f, 1f, 0.45f), ArrowUp = new Color(1f, 0.72f, 0.25f);
 
     Lever[] levers = new Lever[0];
     readonly ICrewActor[] pullers = new ICrewActor[4];
@@ -58,9 +69,111 @@ public class Doors : Station
             hinge.localPosition = lever.localPosition - lever.localRotation * (Vector3.up * half);
             hinge.localRotation = lever.localRotation;
             lever.SetParent(hinge, true);
-            found.Add(new Lever { pivot = hinge, rest = hinge.localRotation });
+            var l = new Lever { pivot = hinge, rest = hinge.localRotation };
+            BuildCue(l, lever);
+            found.Add(l);
         }
         levers = found.ToArray();
+    }
+
+    /// <summary>The knob's own glow, a lamp on the bank beside the lever and an arrow over it (no colliders).</summary>
+    void BuildCue(Lever l, Transform lever)
+    {
+        var knobR = lever.Find("Knob")?.GetComponent<Renderer>();
+        Material baseMat = knobR != null ? knobR.sharedMaterial : null;
+        if (knobR != null && baseMat != null)
+        {
+            // Swap only the first slot, so InteractHighlight's outline (if already added) stays on.
+            var mats = knobR.sharedMaterials;
+            mats[0] = l.knob = new Material(baseMat);
+            knobR.sharedMaterials = mats;
+        }
+
+        // Lamp on top of the lever bank, toward the corridor from the lever's foot.
+        var lamp = Cue(PrimitiveType.Sphere, "LeverLamp", transform, baseMat, out l.lamp);
+        lamp.localPosition = new Vector3(lever.localPosition.x + 0.42f, 1.04f, lever.localPosition.z + 0.38f);
+        lamp.localScale = Vector3.one * 0.13f;
+
+        // Arrow over the lever's top, facing the corridor (where the crew pull from): two bars in a V.
+        l.arrowT = new GameObject(lever.name + "_Arrow").transform;
+        l.arrowT.SetParent(transform, false);
+        l.arrowT.localPosition = new Vector3(lever.localPosition.x - 0.1f, ArrowY, lever.localPosition.z);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var bar = Cue(PrimitiveType.Cube, "ArrowBar", l.arrowT, l.arrow == null ? baseMat : null, out var m);
+            if (l.arrow == null) l.arrow = m;
+            else { if (m != l.arrow) Destroy(m); bar.GetComponent<Renderer>().sharedMaterial = l.arrow; }
+            // The V points down (-Y) at rest; it turns half over to point up.
+            bar.localPosition = new Vector3(0f, 0.06f, side * 0.07f);
+            bar.localRotation = Quaternion.Euler(side * 40f, 0f, 0f);
+            bar.localScale = new Vector3(0.04f, 0.2f, 0.05f);
+        }
+        l.arrowT.gameObject.SetActive(false);
+        Tint(l.knob, KnobUp, 1.2f);
+        Tint(l.lamp, LampOff, 0.4f);
+    }
+
+    const float ArrowY = 2.15f;
+
+    static Transform Cue(PrimitiveType type, string name, Transform parent, Material baseMat, out Material mat)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        go.name = name;
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(parent, false);
+        var r = go.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (baseMat != null) { mat = new Material(baseMat); r.sharedMaterial = mat; }
+        else mat = r.material; // a copy of the default material; the caller swaps in the shared one
+        return go.transform;
+    }
+
+    static void Tint(Material m, Color c, float glow)
+    {
+        if (m == null) return;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+        if (m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", c * glow); }
+    }
+
+    void OnDestroy()
+    {
+        foreach (var l in levers)
+        {
+            if (l.knob != null) Destroy(l.knob);
+            if (l.lamp != null) Destroy(l.lamp);
+            if (l.arrow != null) Destroy(l.arrow);
+        }
+    }
+
+    /// <summary>The knob, lamp and arrow for this lever's state this frame; a clunk when it hits the bottom.</summary>
+    void ShowCue(Lever l, bool pulled, float down, float p)
+    {
+        Tint(l.knob, Color.Lerp(KnobUp, KnobDown, down), 1.2f + 1.6f * down);
+        if (pulled != l.manned)
+        {
+            l.manned = pulled;
+            Tint(l.lamp, pulled ? LampOn : LampOff, pulled ? 2.5f : 0.4f);
+        }
+        if (l.arrowT != null)
+        {
+            l.arrowT.gameObject.SetActive(pulled);
+            if (pulled)
+            {
+                bool hauling = p < 0.45f;
+                // Bob the way it's going: down while hauling, back up while it rides home.
+                float bob = hauling ? -Mathf.SmoothStep(0f, 0.12f, p / 0.45f) : -0.12f + Mathf.SmoothStep(0f, 0.12f, (p - 0.45f) / 0.55f);
+                var pos = l.arrowT.localPosition;
+                pos.y = ArrowY + bob;
+                l.arrowT.localPosition = pos;
+                l.arrowT.localRotation = hauling ? Quaternion.identity : Quaternion.Euler(180f, 0f, 0f);
+                Tint(l.arrow, hauling ? ArrowDown : ArrowUp, 2.2f);
+            }
+        }
+        // The bottom of the stroke: one clunk per pull.
+        bool atBottom = pulled && down > 0.97f;
+        if (atBottom && !l.bottomed) AudioManager.Instance?.PlayLeverClunk(l.pivot.position);
+        l.bottomed = atBottom || (l.bottomed && down > 0.5f);
     }
 
     void LateUpdate()
@@ -72,11 +185,12 @@ public class Doors : Station
             bool pulled = false;
             for (int i = 0; i < n; i++)
                 if (pullers[i] != null && ClosestLever(pullers[i].Position) == l) { pulled = true; break; }
+            float p = 0f;
             if (pulled)
             {
                 l.phase += Time.deltaTime / Mathf.Max(0.2f, pullSeconds);
                 // Haul down over the first 45%, ease back up over the rest.
-                float p = Mathf.Repeat(l.phase, 1f);
+                p = Mathf.Repeat(l.phase, 1f);
                 float down = p < 0.45f ? Mathf.SmoothStep(0f, 1f, p / 0.45f) : Mathf.SmoothStep(1f, 0f, (p - 0.45f) / 0.55f);
                 l.angle = down * pullAngle;
             }
@@ -85,6 +199,7 @@ public class Doors : Station
                 l.phase = 0f; // the next pull starts from the top, in step with the animation
                 l.angle = Mathf.MoveTowards(l.angle, 0f, pullAngle * 3f * Time.deltaTime);
             }
+            ShowCue(l, pulled, pullAngle > 0f ? l.angle / pullAngle : 0f, p);
             // The levers lean toward the corridor; pulling tips them further that way (round the bank's long axis).
             l.pivot.localRotation = l.rest * Quaternion.Euler(0f, 0f, l.angle);
         }

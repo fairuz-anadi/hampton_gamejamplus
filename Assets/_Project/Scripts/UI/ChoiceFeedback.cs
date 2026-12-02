@@ -19,6 +19,17 @@ public class ChoiceFeedback : MonoBehaviour
     /// <summary>The big meters card just came up (AudioManager plays its sound).</summary>
     public static event System.Action CardOpened;
 
+    /// <summary>
+    /// The card or the small note just showed a player's answer moving the meters. The number is the three changes
+    /// added up: above 0 went well, below 0 went badly (AudioManager plays a good or bad sting for it).
+    /// </summary>
+    public static event System.Action<int> MetersMoved;
+
+    /// <summary>The same moment with the whole answer (RememberNotes says what it means: "The crew will remember that.").</summary>
+    public static event System.Action<ChoiceEntry> AnswerShown;
+
+    static int Net(ChoiceEntry e) => e.delta.captainTrust + e.delta.shipSafety + e.delta.crewTrust;
+
     [Min(1f)] public float toastSeconds = 2.6f;
     [Min(2f)] public float hintSeconds = 8f;
     [Tooltip("Seconds after the first order comes in before the crewmate whispers.")]
@@ -219,6 +230,8 @@ public class ChoiceFeedback : MonoBehaviour
         Time.timeScale = 0f;
         IsShowing = true;
         CardOpened?.Invoke();
+        MetersMoved?.Invoke(Net(e));
+        AnswerShown?.Invoke(e);
     }
 
     void CloseCard()
@@ -234,6 +247,8 @@ public class ChoiceFeedback : MonoBehaviour
         toastHead.text = $"{Kind(o, e.choice)}  ·  {TaskLine(e.order).ToUpperInvariant()}";
         toastBody.text = $"Captain {Signed(e.delta.captainTrust)}     Safety {Signed(e.delta.shipSafety)}     Crew {Signed(e.delta.crewTrust)}";
         toastUntil = Time.unscaledTime + toastSeconds;
+        MetersMoved?.Invoke(Net(e));
+        AnswerShown?.Invoke(e);
     }
 
     void HideToast() => toastUntil = -1f;

@@ -38,11 +38,16 @@ public class RoofFade : MonoBehaviour
         bool useCam = cam != null && Local(cam.transform.position).y < cameraAbove;
         Vector3 camLocal = useCam ? Local(cam.transform.position) : Vector3.zero;
 
-        bool hide = !Suspended && useCam && Over(camLocal, camLocal);
-        if (!hide && !Suspended)
+        // The follow camera now stays under the ceiling indoors (ShipCeiling). From there the cabin floor over it is the
+        // ceiling you see, and it hides everything above, so nothing needs to go. Hiding it anyway (as when the camera
+        // looked down from over the ship) left a hole overhead you could see the cabins and the sky through (mentor:
+        // "sometimes I can see through the roof, the floor above shows").
+        bool stay = Suspended || (useCam && UnderCeiling(camLocal));
+        bool hide = !stay && useCam && Over(camLocal, camLocal);
+        if (!hide && !stay)
             foreach (var c in CrewRegistry.All)
                 if (!c.IsBot && Covers(Local(c.Position), useCam, camLocal)) { hide = true; break; }
-        if (!hide && !Suspended)
+        if (!hide && !stay)
             foreach (var m in ThirdPersonMover.All)
                 if (m != null && Covers(Local(m.transform.position), useCam, camLocal)) { hide = true; break; }
         if (hide == hidden) return;
@@ -54,6 +59,11 @@ public class RoofFade : MonoBehaviour
             r.shadowCastingMode = hidden ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
         }
     }
+
+    /// <summary>The camera is inside the superstructure's footprint and below its ceiling (ship-local).</summary>
+    static bool UnderCeiling(Vector3 cam) =>
+        cam.y < ShipCeiling.CeilingY && Mathf.Abs(cam.x) < ShipCeiling.HalfWidth &&
+        cam.z > ShipCeiling.FromZ && cam.z < ShipCeiling.ToZ;
 
     /// <summary>Over the player, or anywhere on the line from the player to the camera.</summary>
     bool Covers(Vector3 player, bool useCam, Vector3 cam) => useCam ? Over(player, cam) : Over(player, player);

@@ -52,19 +52,20 @@ public class PartMood : MonoBehaviour
     public Overlay calm = new Overlay
     {
         ambientTint = Color.white, sunStrength = 1f, sunTint = Color.white,
-        fogTint = Color.white, fogTintAmount = 0f, extraFog = 0f,
+        // A warm amber haze, so the distance melts into the sky like a painted backdrop (Firewatch, Manifold Garden).
+        fogTint = new Color(1f, 0.85f, 0.7f), fogTintAmount = 0.25f, extraFog = 0.002f,
         lampColor = new Color(1f, 0.8f, 0.55f), lampsForcedOn = 0f, flicker = 0f, lampStrength = 1f, skyTint = new Color(0.5f, 0.5f, 0.5f), cloudCover = 0.35f,
     };
     public Overlay off = new Overlay
     {
         ambientTint = new Color(0.86f, 0.9f, 1f), sunStrength = 0.55f, sunTint = new Color(0.88f, 0.93f, 1f),
-        fogTint = new Color(0.6f, 0.65f, 0.7f), fogTintAmount = 0.5f, extraFog = 0.007f,
+        fogTint = new Color(0.55f, 0.66f, 0.66f), fogTintAmount = 0.6f, extraFog = 0.012f, // grey-green haze closing in
         lampColor = new Color(0.85f, 0.9f, 1f), lampsForcedOn = 0.25f, flicker = 0.25f, lampStrength = 1f, skyTint = new Color(0.42f, 0.44f, 0.47f), cloudCover = 0.85f,
     };
     public Overlay truth = new Overlay
     {
         ambientTint = new Color(1.75f, 0.85f, 0.76f), sunStrength = 0.8f, sunTint = new Color(1f, 0.55f, 0.45f),
-        fogTint = new Color(0.5f, 0.2f, 0.16f), fogTintAmount = 0.5f, extraFog = 0.01f,
+        fogTint = new Color(0.55f, 0.18f, 0.14f), fogTintAmount = 0.6f, extraFog = 0.014f, // a dense red haze
         lampColor = new Color(1f, 0.24f, 0.17f), lampsForcedOn = 1f, flicker = 0.55f, lampStrength = 1.5f, skyTint = new Color(0.55f, 0.26f, 0.22f), cloudCover = 0.6f,
     };
 

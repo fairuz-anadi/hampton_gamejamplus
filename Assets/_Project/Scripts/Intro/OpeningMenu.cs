@@ -110,13 +110,14 @@ public class OpeningMenu : MonoBehaviour
         // The Captain's opening lines in the typewriter face (Special Elite, from UiTheme), like a ship's log (Anadi).
         var theme = UiTheme.Load();
         var lineFont = theme != null && theme.typewriter != null ? theme.typewriter : italicFont;
-        subtitleLine = Label(t, "Line", lineFont, 36, Cream, "", TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(1500f, 120f));
+        // 40 pt (was 36): Special Elite's strokes are thin, and a size up reads better over the moving sea.
+        subtitleLine = Label(t, "Line", lineFont, 40, Color.white, "", TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(1500f, 120f));
         // Hang the line from its top edge, just under "THE CAPTAIN", so the two never overlap.
         subtitleLine.rectTransform.pivot = new Vector2(0.5f, 1f);
         subtitleLine.rectTransform.anchoredPosition = new Vector2(0f, -42f);
         // Over a bright sky or deck the cream line got lost: a dark outline, a drop shadow and a soft backing.
         TextLegibility.Ink(subtitleLine);
-        TextLegibility.Ink(subtitleSpeaker, 1.4f, 0.7f);
+        TextLegibility.Ink(subtitleSpeaker, 2f, 0.8f);
         subtitleBacking = TextLegibility.Backing(subtitleLine);
         subtitleGroup.alpha = 0f;
     }
@@ -431,13 +432,18 @@ public class OpeningMenu : MonoBehaviour
 
         var sliderGo = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
         sliderGo.transform.SetParent(row, false);
-        Place((RectTransform)sliderGo.transform, new Vector2(0f, 0.5f), new Vector2(420f, 0f), new Vector2(220f, 24f));
-        var track = Panel((RectTransform)sliderGo.transform, "Track", new Color(1f, 1f, 1f, 0.18f), new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f));
-        track.rectTransform.sizeDelta = new Vector2(0f, 3f);
+        // A chunky track and a big diamond, the whole row's height clickable: easy to grab and drag with the mouse
+        // (mentor: settings should be a slider you drag, not something you tap through).
+        Place((RectTransform)sliderGo.transform, new Vector2(0f, 0.5f), new Vector2(420f, 0f), new Vector2(230f, 40f));
+        var hit = Panel((RectTransform)sliderGo.transform, "HitArea", new Color(0f, 0f, 0f, 0f), Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
+        hit.rectTransform.sizeDelta = Vector2.zero;
+        hit.raycastTarget = true;
+        var track = Panel((RectTransform)sliderGo.transform, "Track", new Color(1f, 1f, 1f, 0.22f), new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f));
+        track.rectTransform.sizeDelta = new Vector2(0f, 8f);
         var fillArea = new GameObject("FillArea", typeof(RectTransform)).GetComponent<RectTransform>();
         fillArea.SetParent(sliderGo.transform, false);
         fillArea.anchorMin = new Vector2(0f, 0.5f); fillArea.anchorMax = new Vector2(1f, 0.5f);
-        fillArea.sizeDelta = new Vector2(0f, 3f);
+        fillArea.sizeDelta = new Vector2(0f, 8f);
         var fill = Panel(fillArea, "Fill", Brass, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
         var handleArea = new GameObject("HandleArea", typeof(RectTransform)).GetComponent<RectTransform>();
         handleArea.SetParent(sliderGo.transform, false);
@@ -447,7 +453,7 @@ public class OpeningMenu : MonoBehaviour
         handle.transform.SetParent(handleArea, false);
         handle.sprite = diamond;
         handle.color = Cream;
-        handle.rectTransform.sizeDelta = new Vector2(20f, 20f);
+        handle.rectTransform.sizeDelta = new Vector2(30f, 30f);
 
         var slider = sliderGo.GetComponent<Slider>();
         slider.fillRect = fill.rectTransform;

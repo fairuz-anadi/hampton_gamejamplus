@@ -23,9 +23,31 @@ public static class RenderLookSetup
         MovementPrototypeBuilder.EnsureFolder(FxFolder);
         MovementPrototypeBuilder.EnsureFolder("Assets/_Project/Art/Textures");
         TuneUrpAsset();
-        BuildProfile("Calm", new Color(1f, 0.97f, 0.92f), 6f, 0.15f, 0f, 0.12f, 0f);
-        BuildProfile("Off", new Color(0.9f, 0.94f, 1f), -18f, 0.2f, -25f, 0.2f, 0.05f);
-        BuildProfile("Truth", new Color(1f, 0.82f, 0.76f), 20f, 1.0f, -10f, 0.28f, 0.25f);
+        // A graded, painted look per part, after Firewatch's colour scripts: every part owns a palette instead of
+        // "normal, then a bit colder, then a bit redder". Shadows and highlights are split into complementary colours
+        // and contrast is pushed, so the scene reads like an illustration. (Incubation polish, Dec 2026.)
+        //   Calm  (Part 1, "just doing my job"): golden hour. Teal shadows, amber light, rich saturation.
+        //   Off   (Part 2, "why is he asking me this"): overcast and wrong. Desaturated, a sickly green-cyan cast,
+        //         heavier vignette, a touch of lens fringing.
+        //   Truth (Part 3, the reveal): the night on fire. Violet shadows, red-orange light, hard contrast.
+        BuildProfile("Calm", new Grade
+        {
+            filter = new Color(1f, 0.95f, 0.87f), temperature = 10f, exposure = 0.1f, saturation = 14f, contrast = 14f,
+            shadows = new Color(0.33f, 0.5f, 0.6f), highlights = new Color(0.98f, 0.73f, 0.47f), balance = -12f,
+            vignette = 0.2f, aberration = 0f, bloom = 0.9f, grain = 0.12f,
+        });
+        BuildProfile("Off", new Grade
+        {
+            filter = new Color(0.86f, 0.95f, 0.95f), temperature = -16f, exposure = 0.05f, saturation = -22f, contrast = 18f,
+            shadows = new Color(0.25f, 0.42f, 0.42f), highlights = new Color(0.75f, 0.82f, 0.74f), balance = -5f,
+            vignette = 0.27f, aberration = 0.07f, bloom = 0.6f, grain = 0.2f,
+        });
+        BuildProfile("Truth", new Grade
+        {
+            filter = new Color(1f, 0.78f, 0.7f), temperature = 18f, exposure = 0.55f, saturation = 6f, contrast = 26f,
+            shadows = new Color(0.36f, 0.26f, 0.52f), highlights = new Color(1f, 0.5f, 0.33f), balance = 8f,
+            vignette = 0.34f, aberration = 0.22f, bloom = 1.1f, grain = 0.26f,
+        });
         BuildSky();
         BuildSeaNormal();
         AssetDatabase.SaveAssets();
@@ -75,7 +97,30 @@ public static class RenderLookSetup
         quality.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    static void BuildProfile(string part, Color filter, float temperature, float exposure, float saturation, float vignette, float aberration)
+    /// <summary>One part's colour grade.</summary>
+    struct Grade
+    {
+        public Color filter, shadows, highlights;
+        public float temperature, exposure, saturation, contrast, balance, vignette, aberration, bloom, grain;
+    }
+
+    /// <summary>Bump when the grades change: every editor re-applies the look once when it next opens.</summary>
+    const int LookVersion = 2;
+
+    [InitializeOnLoadMethod]
+    static void ApplyIfOutdated()
+    {
+        if (Application.isBatchMode) return;
+        EditorApplication.delayCall += () =>
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (EditorPrefs.GetInt("Port.RenderLookVersion", 0) >= LookVersion) return;
+            Apply();
+            EditorPrefs.SetInt("Port.RenderLookVersion", LookVersion);
+        };
+    }
+
+    static void BuildProfile(string part, Grade g)
     {
         // Reuse the asset so its GUID (and every Volume pointing at it) survives a re-run.
         string path = ProfilePath(part);
@@ -103,27 +148,27 @@ public static class RenderLookSetup
         Add<Tonemapping>().mode.Override(TonemappingMode.ACES);
         var bloom = Add<Bloom>();
         // Lamps, the furnace and status lights glow; nothing else should.
-        bloom.threshold.Override(0.95f);
-        bloom.intensity.Override(0.7f);
-        bloom.scatter.Override(0.7f);
+        bloom.threshold.Override(0.9f);
+        bloom.intensity.Override(g.bloom);
+        bloom.scatter.Override(0.75f);
         var color = Add<ColorAdjustments>();
-        color.postExposure.Override(exposure);
-        color.contrast.Override(7f);
-        // Painterly colour: cool shadows, warm lights, like the light and shade on an illustration.
+        color.postExposure.Override(g.exposure);
+        color.contrast.Override(g.contrast);
+        // Painterly colour: shadows and highlights in complementary hues, like the light and shade on an illustration.
         var split = Add<SplitToning>();
-        split.shadows.Override(new Color(0.46f, 0.53f, 0.68f));
-        split.highlights.Override(new Color(0.78f, 0.68f, 0.56f));
-        split.balance.Override(-15f);
-        color.saturation.Override(saturation);
-        color.colorFilter.Override(filter);
-        Add<WhiteBalance>().temperature.Override(temperature);
+        split.shadows.Override(g.shadows);
+        split.highlights.Override(g.highlights);
+        split.balance.Override(g.balance);
+        color.saturation.Override(g.saturation);
+        color.colorFilter.Override(g.filter);
+        Add<WhiteBalance>().temperature.Override(g.temperature);
         var vig = Add<Vignette>();
-        vig.intensity.Override(vignette);
-        vig.smoothness.Override(0.45f);
+        vig.intensity.Override(g.vignette);
+        vig.smoothness.Override(0.5f);
         var grain = Add<FilmGrain>();
         grain.type.Override(FilmGrainLookup.Thin1);
-        grain.intensity.Override(0.18f);
-        if (aberration > 0f) Add<ChromaticAberration>().intensity.Override(aberration);
+        grain.intensity.Override(g.grain);
+        if (g.aberration > 0f) Add<ChromaticAberration>().intensity.Override(g.aberration);
         EditorUtility.SetDirty(profile);
     }
 

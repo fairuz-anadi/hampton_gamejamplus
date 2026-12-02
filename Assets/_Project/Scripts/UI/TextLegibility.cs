@@ -3,24 +3,27 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Keeps light text readable over a moving, bright film (playtest: "the Captain's lines blend into the background").
-/// Three layers: a soft dark backing behind the line, a thin dark outline round every letter, and a drop shadow.
+/// Three layers: a dark backing behind the line, a solid dark outline round every letter, and a drop shadow.
 /// Used by the opening and ending cinematics. Owner: Samprity.
 /// </summary>
 public static class TextLegibility
 {
     static Texture2D softTex;
 
-    /// <summary>A dark outline and a drop shadow on the text itself.</summary>
-    public static void Ink(Text t, float outline = 1.8f, float shadowAlpha = 0.75f)
+    /// <summary>
+    /// A solid dark outline (eight directions plus a soft halo, ThickOutline) and a drop shadow on the text itself.
+    /// Mentor feedback (incubation): the old four-way 1.8 px Outline still let the cream lines blend into a bright sea.
+    /// </summary>
+    public static void Ink(Text t, float outline = 2.6f, float shadowAlpha = 0.85f)
     {
         if (t == null) return;
-        var o = t.gameObject.AddComponent<Outline>();
-        o.effectColor = new Color(0.02f, 0.02f, 0.04f, 0.9f);
-        o.effectDistance = new Vector2(outline, -outline);
-        o.useGraphicAlpha = true;
+        var o = t.gameObject.AddComponent<ThickOutline>();
+        o.effectColor = new Color(0.01f, 0.01f, 0.03f, 0.95f);
+        o.distance = outline;
+        o.halo = true;
         var s = t.gameObject.AddComponent<Shadow>();
         s.effectColor = new Color(0f, 0f, 0f, shadowAlpha);
-        s.effectDistance = new Vector2(3f, -3f);
+        s.effectDistance = new Vector2(3.5f, -3.5f);
         s.useGraphicAlpha = true;
     }
 
@@ -28,7 +31,7 @@ public static class TextLegibility
     /// A soft-edged dark band put behind the text (first in its parent), so it fades in and out with the text's group.
     /// Call Fit after the text changes to size it to the words.
     /// </summary>
-    public static RawImage Backing(Text t, float alpha = 0.55f)
+    public static RawImage Backing(Text t, float alpha = 0.78f)
     {
         if (t == null) return null;
         var img = new GameObject("Backing", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
@@ -46,7 +49,7 @@ public static class TextLegibility
 
     /// <summary>Sizes and places the backing round the text as it now reads (blank text hides it).</summary>
     /// <param name="extraTop">More room above the words, e.g. for a speaker's name over the line.</param>
-    public static void Fit(RawImage backing, Text t, float padX = 90f, float padY = 34f, float extraTop = 0f)
+    public static void Fit(RawImage backing, Text t, float padX = 120f, float padY = 38f, float extraTop = 0f)
     {
         if (backing == null || t == null) return;
         backing.enabled = !string.IsNullOrEmpty(t.text);
@@ -86,7 +89,8 @@ public static class TextLegibility
         for (int x = 0; x < W; x++)
         {
             float u = Mathf.Abs(x / (W - 1f) * 2f - 1f), v = Mathf.Abs(y / (H - 1f) * 2f - 1f);
-            float a = (1f - Mathf.SmoothStep(0.55f, 1f, u)) * (1f - Mathf.SmoothStep(0.35f, 1f, v));
+            // A wide solid middle (where the words are) with a short feather, so the band is dark under every letter.
+            float a = (1f - Mathf.SmoothStep(0.78f, 1f, u)) * (1f - Mathf.SmoothStep(0.6f, 1f, v));
             softTex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
         }
         softTex.Apply();

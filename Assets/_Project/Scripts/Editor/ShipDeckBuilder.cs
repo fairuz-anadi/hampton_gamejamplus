@@ -153,6 +153,8 @@ public static class ShipDeckBuilder
     // quarters. Bulkheads with a doorway part them (Bulkheads); furniture keeps to the walls (|x| >= 2.6) so the
     // middle 4 m stays clear for players and the bots' NavMesh.
     static readonly float SaloonEnd = ShipLayout.InsertAt + 12f, GalleyEnd = ShipLayout.InsertAt + 24f;
+    /// <summary>The galley's cooking line along the port wall: the first piece's centre past SaloonEnd, and the spacing.</summary>
+    const float GalleyLine0 = 1.6f, GalleyLineStep = 2.25f;
 
     /// <summary>The saloon, galley and quarters. Floors, walls, trim, lamps and portholes come from the length-aware loops.</summary>
     static void BuildPromenade(Transform props)
@@ -165,16 +167,20 @@ public static class ShipDeckBuilder
         var s = Group(props, "Saloon");
         Kit(s, "Furniture", "rug_rectangle_stripes_B", new Vector3(0f, 0.06f, z0 + 6f), 90f, null, false, Runner("Ship_RunnerRed", new Color(0.44f, 0.13f, 0.1f)));
         Kit(s, "Furniture", "couch_pillows", new Vector3(4.75f * port, 0f, z0 + 3.4f), Face(port));
-        Kit(s, "Furniture", "table_low", new Vector3(3.4f * port, 0f, z0 + 3.4f), 0f);
+        // Turned to lie along the sofa and a size smaller: square on at 2.4 m wide, it sat 70 cm inside the sofa's seat
+        // (mentor: "the sofa has gone inside the table"). Its edge now clears the sofa's front (x -3.9) by 25 cm.
+        Kit(s, "Furniture", "table_low", new Vector3(3.15f * port, 0f, z0 + 3.4f), 90f, Vector3.one * 0.75f);
         Kit(s, "Furniture", "armchair_pillows", new Vector3(4.6f * port, 0f, z0 + 7.2f), Face(port));
         Kit(s, "Furniture", "armchair", new Vector3(4.6f * port, 0f, z0 + 9.2f), Face(port));
-        Kit(s, "Furniture", "table_small", new Vector3(3.3f * port, 0f, z0 + 8.2f), 0f);
+        Kit(s, "Furniture", "table_small", new Vector3(3.2f * port, 0f, z0 + 8.2f), 0f); // clear of the armchairs' fronts
         Kit(s, "Furniture", "lamp_standing", new Vector3(5.0f * port, 0f, z0 + 1.0f), 0f);
         foreach (float z in new[] { z0 + 3.2f, z0 + 8.2f })
         {
             Kit(s, "Restaurant", "table_round_A", new Vector3(3.9f * stbd, 0f, z), 0f);
-            Kit(s, "Restaurant", "chair_A", new Vector3(3.9f * stbd, 0f, z - 1.05f), 0f);
-            Kit(s, "Restaurant", "chair_A", new Vector3(3.9f * stbd, 0f, z + 1.05f), 180f);
+            // The round table is 3 m across: at 1.05 m the chairs stood inside it, their backs through the top. At
+            // 1.75 m only the front of the seat tucks under the edge.
+            Kit(s, "Restaurant", "chair_A", new Vector3(3.9f * stbd, 0f, z - 1.75f), 0f);
+            Kit(s, "Restaurant", "chair_A", new Vector3(3.9f * stbd, 0f, z + 1.75f), 180f);
         }
         Kit(s, "Furniture", "pictureframe_large_B", new Vector3(5.42f * stbd, 1.45f, z0 + 5.7f), -90f, null, false);
         Kit(s, "Furniture", "pictureframe_medium", new Vector3(5.42f * port, 1.5f, z0 + 5.4f), 90f, null, false);
@@ -183,15 +189,19 @@ public static class ShipDeckBuilder
         // Galley and mess: the cooking line along the port wall, a long mess table and stores to starboard.
         var g = Group(props, "Galley");
         string[] line = { "kitchencounter_straight_A_backsplash", "stove_multi_decorated", "kitchencounter_straight_A_decorated", "kitchencounter_sink_backsplash" };
+        // 2.25 m apart (the stove is 2.2 m wide, the counters 2 m): at 2 m the stove sat inside both its neighbours.
+        // The fridge closes the line 10 cm short of the bulkhead.
         for (int i = 0; i < line.Length; i++)
-            Kit(g, "Restaurant", line[i], new Vector3(4.95f * port, 0f, SaloonEnd + 2.2f + i * 2f), Face(port));
-        Kit(g, "Restaurant", "fridge_A_decorated", new Vector3(4.95f * port, 0f, SaloonEnd + 10.6f), Face(port));
+            Kit(g, "Restaurant", line[i], new Vector3(4.95f * port, 0f, SaloonEnd + GalleyLine0 + i * GalleyLineStep), Face(port));
+        Kit(g, "Restaurant", "fridge_A_decorated", new Vector3(4.95f * port, 0f, SaloonEnd + 10.4f), Face(port));
         Kit(g, "Restaurant", "kitchentable_A_large_decorated", new Vector3(4.0f * stbd, 0f, SaloonEnd + 5f), 90f);
         for (int i = 0; i < 3; i++)
             Kit(g, "Restaurant", "chair_stool", new Vector3(2.85f * stbd, 0f, SaloonEnd + 3.8f + i * 1.2f), 0f);
         Kit(g, "Dungeon", "barrel_large", new Vector3(4.9f * stbd, 0f, SaloonEnd + 9.0f), 0f);
-        Kit(g, "Restaurant", "crate_potatoes", new Vector3(4.8f * stbd, 0f, SaloonEnd + 10.6f), 15f);
-        Kit(g, "Restaurant", "crate_carrots", new Vector3(3.9f * stbd, 0f, SaloonEnd + 10.9f), -10f);
+        // Produce crates at a believable size (the model is 2 m square) and side by side, clear of the barrel and the
+        // bulkhead: they used to sit almost a metre inside each other.
+        Kit(g, "Restaurant", "crate_potatoes", new Vector3(4.9f * stbd, 0f, SaloonEnd + 10.75f), 15f, Vector3.one * 0.6f);
+        Kit(g, "Restaurant", "crate_carrots", new Vector3(3.4f * stbd, 0f, SaloonEnd + 10.75f), -10f, Vector3.one * 0.6f);
 
         // Crew quarters: bunks along both walls, a sea chest against the wall beside each, lockers and a rug down the middle.
         var q = Group(props, "Quarters");
@@ -267,9 +277,9 @@ public static class ShipDeckBuilder
             ("Chore_Corridor_Buckets", new Vector3(4.5f, 0.05f, 14.8f), 90f),
             ("Chore_Saloon_Table", new Vector3(2.85f, 0.05f, ShipLayout.InsertAt + 3.2f), 90f),
             ("Chore_Saloon_Shelf", new Vector3(4.3f, 0.05f, SaloonEnd - 2.0f), 0f),
-            ("Chore_Galley_Stove", new Vector3(-3.7f, 0.05f, SaloonEnd + 4.2f), -90f),
-            ("Chore_Galley_Sink", new Vector3(-3.7f, 0.05f, SaloonEnd + 8.2f), -90f),
-            ("Chore_Galley_Stores", new Vector3(3.8f, 0.05f, SaloonEnd + 9.8f), 90f),
+            ("Chore_Galley_Stove", new Vector3(-3.7f, 0.05f, SaloonEnd + GalleyLine0 + GalleyLineStep), -90f),
+            ("Chore_Galley_Sink", new Vector3(-3.7f, 0.05f, SaloonEnd + GalleyLine0 + 3f * GalleyLineStep), -90f),
+            ("Chore_Galley_Stores", new Vector3(3.8f, 0.05f, SaloonEnd + 9.6f), 90f),
             ("Chore_Quarters_Bunk", new Vector3(-3.0f, 0.05f, GalleyEnd + 4.7f), -90f),
             ("Chore_Quarters_Locker", new Vector3(3.9f, 0.05f, GalleyEnd + 5.7f), 90f),
             ("Chore_Bow_Rope", new Vector3(-2.5f, 0.05f, ShipLayout.Z(34.6f)), -90f),
@@ -281,7 +291,9 @@ public static class ShipDeckBuilder
     {
         // Ship's side below the deck, and the sea. The camera sees these over the low walls.
         float len = ShipLayout.DeckLength, mid = (len - 1f) * 0.5f;
-        Prim(PrimitiveType.Cube, "HullBody", p, new Vector3(0f, -1.3f, mid), Vector3.zero, new Vector3(13.2f, 2.6f, len + 1.5f), hull);
+        // Its top stops 4 cm under the cream band's: both used to end at y 0, and the two faces z-fought (flickered)
+        // along the deck edge and under the stokehold grates (mentor: "the floor still has something overlapped").
+        Prim(PrimitiveType.Cube, "HullBody", p, new Vector3(0f, -1.32f, mid), Vector3.zero, new Vector3(13.2f, 2.56f, len + 1.5f), hull);
         Prim(PrimitiveType.Cube, "HullBand", p, new Vector3(0f, -0.15f, mid), Vector3.zero, new Vector3(13.4f, 0.3f, len + 1.7f), cream, false);
         // The sea: a grid fine near the ship (the Port/Sea shader moves its vertices into swells) and coarse toward the
         // horizon, the same 600 m-per-uv as the old plane so SeaScroll's ripples keep their size.
@@ -321,6 +333,13 @@ public static class ShipDeckBuilder
             else if (oz < 32f) { piece = "floor_wood_large"; mat = StylizedLook.Get("KK_WoodFloor"); }    // promenade, wireless, bridge
             else { piece = "floor_wood_large_dark"; mat = StylizedLook.Get("KK_WoodFloor"); }            // bow deck
             Kit(p, "Dungeon", piece, new Vector3(x, 0f, z), 0f, null, false, mat);
+            // The grate's pit goes 1 m down, but the hull's top (y 0) and the stern deck (y 0.03) cut across it, so
+            // the holes showed cream band and planking right under the bars. A dark bed 1 cm under the bars hides them.
+            if (piece == "floor_tile_big_grate")
+            {
+                var pit = Prim(PrimitiveType.Cube, "GratePit", p, new Vector3(x, -0.08f, z), Vector3.zero, new Vector3(3.9f, 0.24f, 3.9f), coal, false);
+                pit.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
         }
     }
 
@@ -370,15 +389,7 @@ public static class ShipDeckBuilder
         Prim(PrimitiveType.Cylinder, "BoilerBody", s, new Vector3(0f, 1.4f, -0.9f), Vector3.zero, new Vector3(3f, 1.4f, 3f), steel);
         Prim(PrimitiveType.Cylinder, "BoilerBand", s, new Vector3(0f, 2.1f, -0.9f), Vector3.zero, new Vector3(3.1f, 0.08f, 3.1f), brass, false);
         Prim(PrimitiveType.Cylinder, "Flue", s, new Vector3(0f, 3.6f, -1.2f), Vector3.zero, new Vector3(0.8f, 1.2f, 0.8f), coal);
-        Prim(PrimitiveType.Cube, "Firebox", s, new Vector3(0f, 0.75f, 0.62f), Vector3.zero, new Vector3(1.3f, 0.9f, 0.12f), fire, false);
-        Prim(PrimitiveType.Cube, "FireboxFrame", s, new Vector3(0f, 0.75f, 0.58f), Vector3.zero, new Vector3(1.6f, 1.15f, 0.1f), coal, false);
-        // A bed of dull-red embers along the bottom and iron grate bars in front, so the fire reads as a furnace
-        // mouth instead of a flat glowing panel. Visual only.
-        var embers = ShipMat("Ship_EmberBed", new Color(0.5f, 0.1f, 0.03f), null, 0f, 0.2f, new Color(1f, 0.16f, 0.03f) * 1.3f);
-        Prim(PrimitiveType.Cube, "EmberBed", s, new Vector3(0f, 0.43f, 0.69f), Vector3.zero, new Vector3(1.3f, 0.26f, 0.04f), embers, false);
-        for (int i = 0; i < 5; i++)
-            Prim(PrimitiveType.Cube, "GrateBar_" + i, s, new Vector3(-0.52f + i * 0.26f, 0.75f, 0.71f), Vector3.zero, new Vector3(0.05f, 0.9f, 0.04f), coal, false);
-        Prim(PrimitiveType.Cube, "GrateRail", s, new Vector3(0f, 0.95f, 0.72f), Vector3.zero, new Vector3(1.3f, 0.05f, 0.04f), coal, false);
+        BuildFurnace(s);
         // Coal chute: two people shovel from the pile into the chute.
         Prim(PrimitiveType.Cube, "CoalChute", s, new Vector3(2.4f, 0.95f, 0.1f), new Vector3(-28f, 0f, 0f), new Vector3(1.1f, 0.12f, 2.2f), steel);
         for (int i = 0; i < 4; i++)
@@ -397,11 +408,144 @@ public static class ShipDeckBuilder
         fireLight.gameObject.AddComponent<FireFlicker>();
         Speaker(props, "Speaker_Boiler", new Vector3(-5.4f, 2.5f, 5f), 90f);
 
-        Kit(props, "Dungeon", "barrel_large", new Vector3(-4.6f, 0f, 1.6f), 0f);
-        Kit(props, "Dungeon", "barrel_small_stack", new Vector3(-4.7f, 0f, 3.6f), 30f);
-        Kit(props, "Dungeon", "crates_stacked", new Vector3(4.4f, 0f, 1.5f), 0f);
-        Kit(props, "Dungeon", "keg", new Vector3(-4.8f, 0f, 6.8f), 90f);
+        // Clear of the riser pipes in the stern corners (x ±5.15, z 0.75) and of the bulkhead at z 8.
+        Kit(props, "Dungeon", "barrel_large", new Vector3(-4.6f, 0f, 1.8f), 0f);
+        Kit(props, "Dungeon", "barrel_small_stack", new Vector3(-4.7f, 0f, 3.75f), 30f);
+        Kit(props, "Dungeon", "crates_stacked", new Vector3(4.2f, 0f, 2.1f), 0f);
+        Kit(props, "Dungeon", "keg", new Vector3(-4.8f, 0f, 6.55f), 90f);
         Kit(props, "Restaurant", "pot_large", new Vector3(4.8f, 0f, 6.9f), 0f);
+    }
+
+    /// <summary>The old furnace parts (a flat glowing panel and bars), removed when the real furnace goes in.</summary>
+    internal static readonly string[] OldFurnaceParts = { "Firebox", "FireboxFrame", "EmberBed", "GrateRail" };
+
+    static Material Loaded(Material field, string name) => field != null ? field : AssetDatabase.LoadAssetAtPath<Material>($"{MatFolder}/{name}.mat");
+
+    /// <summary>
+    /// The boiler's furnace as real geometry (mentor, incubation: the old one was a flat glowing panel on the boiler,
+    /// and swinging the camera left or right gave it away). An iron housing built into the front of the boiler with a
+    /// recessed firebox mouth: firebrick walls lit from inside, a bed of coal and embers, flame tongues that sway
+    /// (FurnaceFlames), a riveted frame, double fire doors swung open flat and an ash-pit door below. Seen from the side,
+    /// the mouth's walls hide the fire as a real opening would. Station-local, like the rest of BuildBoiler: the boiler
+    /// drum is centred at z -0.9 with a 1.5 m radius, so the housing's back (z -0.2) sits inside it.
+    /// Fitted to Rabib's shovel loop (WorkAnimationsBuilder.Shovel): from WorkSpot_A/B (x -0.8 / 0.8, z 1.6, facing
+    /// the boiler) the blade's throw ends about 1 m in front of the feet at 0.3-1.2 m up, i.e. at z 0.6, so the mouth's
+    /// front stands at z 0.7 and the opening spans x -0.9..0.9, y 0.3..1.2: both stokers' blades go in, not into iron.
+    /// The doors and the housing stay clear of his CoalHeap (z 0.79 and up) and the coal chute (x 1.85 and up).
+    /// Also used by FurnaceUpgrade to swap the furnace into the saved ShipDeck prefab without rebuilding the deck.
+    /// </summary>
+    internal static void BuildFurnace(Transform s)
+    {
+        var ironM = Loaded(steel, "Ship_Steel");
+        var blackM = Loaded(coal, "Ship_Coal");
+        var brassM = Loaded(brass, "Ship_Brass");
+        var fireM = Loaded(fire, "Ship_FireGlow");
+        var embers = ShipMat("Ship_EmberBed", new Color(0.5f, 0.1f, 0.03f), null, 0f, 0.2f, new Color(1f, 0.16f, 0.03f) * 1.3f);
+        var brick = ShipMat("Ship_Firebrick", new Color(0.42f, 0.13f, 0.06f), null, 0f, 0.1f, new Color(1f, 0.28f, 0.06f) * 0.55f);
+        var core = ShipMat("Ship_FlameCore", new Color(1f, 0.8f, 0.35f), null, 0f, 0.2f, new Color(1f, 0.72f, 0.3f) * 3.2f);
+
+        var f = Group(s, "Furnace");
+        const float front = 0.7f, back = -0.2f, depth = front - back, zc = (front + back) * 0.5f;
+        const float hw = 0.9f, y0 = 0.3f, y1 = 1.2f, top = 1.7f, jamb = 0.3f, fireBack = 0.2f;
+        const float ym = (y0 + y1) * 0.5f, outer = hw + jamb;
+
+        // Iron housing round the mouth (it has colliders, like the boiler drum, so nobody walks into it).
+        foreach (float side in new[] { -1f, 1f })
+            Prim(PrimitiveType.Cube, side < 0f ? "Jamb_L" : "Jamb_R", f, new Vector3(side * (hw + jamb * 0.5f), top * 0.5f, zc), Vector3.zero, new Vector3(jamb, top, depth), ironM);
+        Prim(PrimitiveType.Cube, "Lintel", f, new Vector3(0f, (y1 + top) * 0.5f, zc), Vector3.zero, new Vector3(hw * 2f, top - y1, depth), ironM);
+        Prim(PrimitiveType.Cube, "Sill", f, new Vector3(0f, y0 * 0.5f, zc), Vector3.zero, new Vector3(hw * 2f, y0, depth), ironM);
+        // A brass band capping the housing (no rounded crown: it buried the boiler's two pressure gauges at y 1.8-2.2).
+        Prim(PrimitiveType.Cube, "HousingCap", f, new Vector3(0f, top + 0.02f, zc), Vector3.zero, new Vector3(outer * 2f + 0.04f, 0.05f, depth + 0.02f), brassM, false);
+
+        // Firebrick lining inside the mouth: walls, roof, floor and back, all glowing faintly from the heat.
+        float lz = (front - 0.01f + fireBack) * 0.5f, ll = front - 0.01f - fireBack;
+        foreach (float side in new[] { -1f, 1f })
+            Lining(f, "Lining_Side", new Vector3(side * (hw - 0.02f), ym, lz), new Vector3(0.04f, y1 - y0, ll), brick);
+        Lining(f, "Lining_Roof", new Vector3(0f, y1 - 0.02f, lz), new Vector3(hw * 2f, 0.04f, ll), brick);
+        Lining(f, "Lining_Floor", new Vector3(0f, y0 + 0.02f, lz), new Vector3(hw * 2f - 0.08f, 0.04f, ll), brick);
+        Lining(f, "Lining_Back", new Vector3(0f, ym, fireBack - 0.02f), new Vector3(hw * 2f, y1 - y0, 0.06f), brick);
+
+        // The coal bed: glowing embers with a few black lumps on top, heaped higher at the back.
+        var bed = Group(f, "CoalBed");
+        var rng = new System.Random(7);
+        float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+        float bedNear = front - 0.08f, bedFar = fireBack + 0.06f;
+        for (int i = 0; i < 20; i++)
+        {
+            float z = R(bedFar, bedNear), heap = Mathf.InverseLerp(bedNear, bedFar, z) * 0.06f;
+            bool lump = i % 3 == 2;
+            var piece = Prim(PrimitiveType.Sphere, lump ? "Coal" : "Ember", bed, new Vector3(R(-hw + 0.12f, hw - 0.12f), y0 + 0.07f + heap, z),
+                new Vector3(R(0f, 40f), R(0f, 360f), R(0f, 40f)), lump ? new Vector3(0.15f, 0.09f, 0.13f) : new Vector3(R(0.16f, 0.24f), 0.1f, R(0.14f, 0.2f)),
+                lump ? blackM : embers, false);
+            piece.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        // Flame tongues over the bed: orange outer flames, yellow cores. FurnaceFlames makes them lick and sway.
+        var flames = Group(f, "Flames");
+        flames.localPosition = new Vector3(0f, y0 + 0.08f, (bedNear + bedFar) * 0.5f);
+        float[] fx = { -0.66f, -0.44f, -0.22f, 0f, 0.22f, 0.44f, 0.66f };
+        for (int i = 0; i < fx.Length; i++)
+        {
+            float h = 0.34f + (i % 2) * 0.1f;
+            Flame(flames, "Flame_" + i, new Vector3(fx[i], h * 0.5f, R(-0.12f, 0.14f)), new Vector3(0.16f, h, 0.16f), fireM);
+            if (i % 2 == 0) Flame(flames, "FlameCore_" + i, new Vector3(fx[i] + 0.02f, h * 0.32f, R(-0.08f, 0.1f)), new Vector3(0.08f, h * 0.55f, 0.08f), core);
+        }
+        flames.gameObject.AddComponent<FurnaceFlames>();
+
+        // A small light inside the firebox, so the lining and the coal are lit from within as the camera moves.
+        var inner = PointLight(f, "FireCore", new Vector3(0f, ym, (front + fireBack) * 0.5f), new Color(1f, 0.5f, 0.18f), 2.8f, 2.2f);
+        inner.shadows = LightShadows.None;
+        inner.gameObject.AddComponent<FireFlicker>().amount = 0.45f;
+
+        // Black iron frame round the mouth, standing proud of the housing, with brass rivets.
+        float fz = front + 0.02f;
+        Prim(PrimitiveType.Cube, "Frame_Top", f, new Vector3(0f, y1 + 0.04f, fz), Vector3.zero, new Vector3(hw * 2f + 0.16f, 0.08f, 0.06f), blackM, false);
+        Prim(PrimitiveType.Cube, "Frame_Bottom", f, new Vector3(0f, y0 - 0.04f, fz), Vector3.zero, new Vector3(hw * 2f + 0.16f, 0.08f, 0.06f), blackM, false);
+        foreach (float side in new[] { -1f, 1f })
+            Prim(PrimitiveType.Cube, "Frame_Side", f, new Vector3(side * (hw + 0.04f), ym, fz), Vector3.zero, new Vector3(0.08f, y1 - y0 + 0.16f, 0.06f), blackM, false);
+        for (float x = -hw; x <= hw + 0.01f; x += hw / 4f)
+            foreach (float y in new[] { y1 + 0.04f, y0 - 0.04f })
+                Prim(PrimitiveType.Sphere, "Rivet", f, new Vector3(x, y, fz + 0.03f), Vector3.zero, Vector3.one * 0.04f, brassM, false);
+        foreach (float side in new[] { -1f, 1f })
+            for (float y = y0 + 0.1f; y < y1 - 0.05f; y += 0.2f)
+                Prim(PrimitiveType.Sphere, "Rivet", f, new Vector3(side * (hw + 0.04f), y, fz + 0.03f), Vector3.zero, Vector3.one * 0.04f, brassM, false);
+
+        // Double fire doors, one hung on each side and swung round nearly flat against the housing, so the mouth is
+        // wide open for both shovels. Outer faces banded, with a handle at the meeting edge.
+        float dw = hw - 0.02f, dh = y1 - y0 - 0.06f;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var hinge = Group(f, side < 0f ? "FireDoor_L" : "FireDoor_R");
+            hinge.localPosition = new Vector3(side * (hw + 0.06f), ym, fz + 0.02f);
+            hinge.localRotation = Quaternion.Euler(0f, side * 170f, 0f);
+            float cx = -side * dw * 0.5f; // closed, each door reaches in toward the middle
+            Prim(PrimitiveType.Cube, "Door", hinge, new Vector3(cx, 0f, 0.025f), Vector3.zero, new Vector3(dw, dh, 0.05f), blackM, false);
+            foreach (float y in new[] { -dh * 0.3f, dh * 0.3f })
+            {
+                Prim(PrimitiveType.Cube, "DoorBand", hinge, new Vector3(cx, y, 0.06f), Vector3.zero, new Vector3(dw, 0.07f, 0.025f), ironM, false);
+                Prim(PrimitiveType.Cylinder, "HingeKnuckle", hinge, new Vector3(0f, y, 0.025f), Vector3.zero, new Vector3(0.06f, 0.07f, 0.06f), brassM, false);
+            }
+            Prim(PrimitiveType.Cube, "DoorHandle", hinge, new Vector3(-side * (dw - 0.1f), 0f, 0.09f), Vector3.zero, new Vector3(0.04f, 0.2f, 0.04f), brassM, false);
+        }
+
+        // Ash-pit door in the sill under the mouth.
+        Prim(PrimitiveType.Cube, "AshDoor", f, new Vector3(0f, y0 * 0.5f, front + 0.015f), Vector3.zero, new Vector3(0.7f, y0 * 0.6f, 0.03f), blackM, false);
+        Prim(PrimitiveType.Cube, "AshDoorHandle", f, new Vector3(0f, y0 * 0.5f, front + 0.045f), Vector3.zero, new Vector3(0.18f, 0.03f, 0.03f), brassM, false);
+    }
+
+    static void Lining(Transform p, string name, Vector3 pos, Vector3 size, Material m)
+    {
+        var go = Prim(PrimitiveType.Cube, name, p, pos, Vector3.zero, size, m, false);
+        go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    static void Flame(Transform p, string name, Vector3 pos, Vector3 size, Material m)
+    {
+        var go = Prim(PrimitiveType.Sphere, name, p, pos, Vector3.zero, size, m, false);
+        var r = go.GetComponent<MeshRenderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        go.isStatic = false; // FurnaceFlames moves them
     }
 
     static void BuildCorridor(Transform stations, Transform props)
@@ -436,7 +580,8 @@ public static class ShipDeckBuilder
         Prim(PrimitiveType.Sphere, "Bell", bell, new Vector3(0f, 1.85f, 0.55f), Vector3.zero, new Vector3(0.45f, 0.5f, 0.45f), brass); // solid: it hangs at head height
 
         Speaker(props, "Speaker_Corridor", new Vector3(5.4f, 2.5f, 15f), -90f);
-        Kit(props, "Dungeon", "box_stacked", new Vector3(-4.4f, 0f, 9.3f), 0f);
+        // Half size: at full size (3.5 m square, 3.3 m tall) the stack went into the bulkhead and over the lifeboats.
+        Kit(props, "Dungeon", "box_stacked", new Vector3(-4.6f, 0f, 9.4f), 0f, Vector3.one * 0.5f);
         Kit(props, "Dungeon", "trunk_large_A", new Vector3(-4.6f, 0f, 14.6f), 90f);
     }
 
@@ -505,7 +650,7 @@ public static class ShipDeckBuilder
         for (int xi = -1; xi <= 1; xi++) Kit(props, "Dungeon", "barrier", new Vector3(xi * 4f, 0f, 35.8f), 0f, null, true, darkWood);
         Kit(props, "Dungeon", "barrier", new Vector3(-5.8f, 0f, 34f), 90f, null, true, darkWood);
         Kit(props, "Dungeon", "barrier", new Vector3(5.8f, 0f, 34f), 90f, null, true, darkWood);
-        Kit(props, "Dungeon", "barrel_small_stack", new Vector3(-4.8f, 0f, 33.2f), 0f);
+        Kit(props, "Dungeon", "barrel_small_stack", new Vector3(-4.6f, 0f, 33.2f), 0f); // clear of the bow railing
     }
 
     /// <summary>Night light. PartMood fades it in as the sun sets and makes it the shadow-casting light at night.</summary>
@@ -620,7 +765,7 @@ public static class ShipDeckBuilder
         Pipe(d, "AerialCable_A", new Vector3(-5.4f, 2.05f, 20.25f), Vector3.zero, 1.1f, 0.03f, coal);
         Pipe(d, "AerialCable_B", new Vector3(-5.4f, 2.05f, 20.55f), Vector3.zero, 1.1f, 0.03f, coal);
         Kit(d, "Furniture", "pictureframe_large_A", new Vector3(5.42f, 1.4f, 22.4f), -90f, null, false);
-        Kit(d, "Furniture", "book_set", new Vector3(4.9f, 1.0f, 19.3f), -90f, null, false);
+        // (No book set on the bridge cabinet: the decorated cabinet's own clutter fills its top, and the books sat in it.)
 
         // Bridge: voice pipe, the chart on the chart table, a lifebuoy.
         Pipe(d, "VoicePipe", new Vector3(1.25f, 0.7f, 30.6f), Vector3.zero, 1.4f, 0.12f, brass);
@@ -974,7 +1119,8 @@ public static class ShipDeckBuilder
         }
 
         // Rounded stern: half an ellipse of hull, cream band round its top.
-        Prim(PrimitiveType.Cylinder, "Stern", e, new Vector3(0f, -1.35f, -0.3f), Vector3.zero, new Vector3(13.2f, 1.35f, 6f), hull, false);
+        // Top 4 cm under the SternBand's (both ended at y 0 and z-fought round the stern, like HullBody/HullBand).
+        Prim(PrimitiveType.Cylinder, "Stern", e, new Vector3(0f, -1.37f, -0.3f), Vector3.zero, new Vector3(13.2f, 1.33f, 6f), hull, false);
         Prim(PrimitiveType.Cylinder, "SternBand", e, new Vector3(0f, -0.15f, -0.3f), Vector3.zero, new Vector3(13.4f, 0.15f, 6.15f), cream, false);
         Prim(PrimitiveType.Cylinder, "SternDeck", e, new Vector3(0f, 0.01f, -0.3f), Vector3.zero, new Vector3(13.0f, 0.02f, 5.8f), darkWood, false);
     }
