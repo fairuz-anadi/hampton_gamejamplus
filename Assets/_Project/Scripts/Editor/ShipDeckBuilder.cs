@@ -383,6 +383,12 @@ public static class ShipDeckBuilder
         Prim(PrimitiveType.Cube, "CoalChute", s, new Vector3(2.4f, 0.95f, 0.1f), new Vector3(-28f, 0f, 0f), new Vector3(1.1f, 0.12f, 2.2f), steel);
         for (int i = 0; i < 4; i++)
             Prim(PrimitiveType.Sphere, "Coal_" + i, s, new Vector3(3.3f + (i % 2) * 0.7f, 0.15f, 1.6f + (i / 2) * 0.6f), Vector3.zero, new Vector3(1.1f, 0.45f, 1.0f), coal);
+        // The heap the stokers shovel from, on the plates in front of the furnace: the work loop's blade dips about
+        // 0.45 m in front of the feet and 0.4 m up (WorkAnimationsBuilder.Shovel), right here for both work spots.
+        // Visual only, so nobody trips on it.
+        for (int i = 0; i < 5; i++)
+            Prim(PrimitiveType.Sphere, "CoalHeap_" + i, s, new Vector3(-1.2f + i * 0.6f, 0f, 1.1f + (i % 2) * 0.08f),
+                new Vector3(0f, i * 37f, 0f), new Vector3(0.8f - (i % 2) * 0.1f, 0.84f - (i % 3) * 0.08f, 0.62f), coal, false);
         StatusLight(s, new Vector3(0f, 2.55f, 0.55f));
         WorkSpot(s, "WorkSpot_A", new Vector3(-0.8f, 0.05f, 1.6f), 180f);
         WorkSpot(s, "WorkSpot_B", new Vector3(0.8f, 0.05f, 1.6f), 180f);

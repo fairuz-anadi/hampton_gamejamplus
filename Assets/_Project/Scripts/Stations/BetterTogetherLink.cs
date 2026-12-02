@@ -38,7 +38,7 @@ public class BetterTogetherLink : MonoBehaviour
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (mode != LoadSceneMode.Single || FindAnyObjectByType<BetterTogetherLink>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
+        if (mode == LoadSceneMode.Additive || FindAnyObjectByType<BetterTogetherLink>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
         new GameObject("[BetterTogetherLink]").AddComponent<BetterTogetherLink>();
     }
 

@@ -16,7 +16,7 @@ using UnityEngine.Playables;
 public static class WorkAnimationsPreview
 {
     /// <summary>Bump to have the editor render the previews again on its next reload.</summary>
-    const int Version = 2;
+    const int Version = 3;
     const string AnimFbx = "Assets/_Project/Art/ThirdParty/Quaternius/Animations/UAL1_Standard.fbx";
     const string OutDir = "Logs/WorkPreview";
     const int Frames = 6, CellW = 220, CellH = 300;
@@ -153,6 +153,17 @@ public static class WorkAnimationsPreview
                     }
                     if (fileName == null) continue;
                     log.Append($"  f{f} t={t:0.00}: ");
+                    if (withShovel && shovel != null)
+                    {
+                        // The character stands at the origin facing +z: z is metres in front of the feet, y above the floor.
+                        var tip = shovel.transform.position;
+                        var r = animator.GetBoneTransform(HumanBodyBones.RightHand).position;
+                        var l = animator.GetBoneTransform(HumanBodyBones.LeftHand).position;
+                        var ls = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm).position;
+                        var hips = animator.GetBoneTransform(HumanBodyBones.Hips).position;
+                        log.Append($"blade(fwd {tip.z:0.00}, up {tip.y:0.00}, side {tip.x:0.00})  rHand(fwd {r.z:0.00}, up {r.y:0.00})  lHand(fwd {l.z:0.00}, up {l.y:0.00})  " +
+                                   $"lShoulder(fwd {ls.z:0.00}, up {ls.y:0.00})  hips(fwd {hips.z:0.00}, up {hips.y:0.00})  ");
+                    }
                     foreach (var m in Muscles)
                     {
                         var curve = AnimationUtility.GetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Animator), m));

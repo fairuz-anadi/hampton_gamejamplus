@@ -41,7 +41,9 @@ public class HUD : MonoBehaviour
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (mode != LoadSceneMode.Single || Instance != null || !GameSystems.IsGameplayScene(scene.name)) return;
+        // Skip additive loads only: pressing Play in the editor loads the open scene with an internal mode (4), not
+        // Single, so checking for Single left the HUD out unless the game started from the main menu.
+        if (mode == LoadSceneMode.Additive || Instance != null || !GameSystems.IsGameplayScene(scene.name)) return;
         var prefab = Resources.Load<GameObject>("HUD");
         if (prefab != null) Instantiate(prefab).name = "HUD";
     }

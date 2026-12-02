@@ -30,7 +30,7 @@ public class PortholeFlicker : MonoBehaviour
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (mode != LoadSceneMode.Single || FindAnyObjectByType<PortholeFlicker>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
+        if (mode == LoadSceneMode.Additive || FindAnyObjectByType<PortholeFlicker>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
         new GameObject("[PortholeFlicker]").AddComponent<PortholeFlicker>();
     }
 

@@ -31,11 +31,14 @@ public class CrewVisual : MonoBehaviour
     Interactor interactor;
     Transform shovel;
 
-    // How the borrowed shovel sits in the right hand. The grip is worked out from the finger bones, so it doesn't
-    // depend on which way the rig's hand bone happens to point. Tune here if the grip looks off.
-    const float ShovelGripUpHandle = 0.95f;   // where the hand holds the handle, in prop units up from the blade end
+    // How the borrowed shovel sits in the hands: the right hand high on the handle, the handle running down through the
+    // left hand to the blade, so the work loop's left hand steers the blade. The grips are worked out from the finger
+    // bones, so they don't depend on which way the rig's hand bones happen to point. Tune here if the grip looks off.
+    public const float ShovelGripUpHandle = 1.2f; // where the right hand holds the handle, in prop units up from the blade end (top is 1.3)
     const float ShovelPalmAlong = 0.55f;      // 0 = wrist, 1 = finger knuckles: where the handle crosses the palm
     const float ShovelPalmDepth = 0.035f;     // metres out of the palm to the handle's centre (inside the fist)
+    const float ShovelMinHandGap = 0.12f;     // hands closer than this (metres): fall back to the one-handed grip
+    // One-handed grip (no left hand to aim at): the handle runs across the right fist.
     const bool ShovelTopTowardThumb = true;   // true: the handle's top end comes out of the thumb side, blade below
     static readonly Vector3 ShovelTwist = new Vector3(0f, 0f, 50f); // extra turn of the prop (its own axes); z tips the blade forward or back
     // Only used if the rig has no finger bones: the old hand-bone-space grip.
@@ -141,6 +144,14 @@ public class CrewVisual : MonoBehaviour
             animator.CrossFadeInFixedTime(work ? WorkHash : LocomotionHash, 0.2f);
     }
 
+    void LateUpdate()
+    {
+        // The handle runs between the two hands, which move apart and together through the loop: re-aim it every
+        // frame, after the animator has posed the hands.
+        if (shovel != null && shovel.gameObject.activeSelf && shovelSource != null)
+            PlaceShovel(shovel, animator, shovelSource.transform.lossyScale);
+    }
+
     void OnDestroy()
     {
         if (shovel != null) Destroy(shovel.gameObject);
@@ -209,31 +220,32 @@ public class CrewVisual : MonoBehaviour
     }
 
     /// <summary>
-    /// Puts a shovel prop in a right hand (also used by WorkAnimationsPreview, so the preview shows the real grip).
-    /// Placed in world space, then parented, so a scaled rig (bones in centimetres) can't shrink or blow it up.
+    /// Puts a shovel prop in the hands (also used by WorkAnimationsPreview, so the preview shows the real grip): the
+    /// right hand high on the handle, the handle aimed down through the left hand. Placed in world space and parented
+    /// to the right hand, so a scaled rig (bones in centimetres) can't shrink or blow it up.
     /// </summary>
     public static void PlaceShovel(Transform shovel, Animator animator, Vector3 worldScale)
     {
         var hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
         if (hand == null) return;
-        var index = animator.GetBoneTransform(HumanBodyBones.RightIndexProximal);
-        var middle = animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal) ?? index;
-        var little = animator.GetBoneTransform(HumanBodyBones.RightLittleProximal)
-                     ?? animator.GetBoneTransform(HumanBodyBones.RightRingProximal);
 
         Quaternion rot;
-        Vector3 grip;
-        if (index != null && middle != null && little != null && index != little)
+        if (PalmGrip(animator, true, out var grip, out var across, out var palmOut))
         {
-            // The hand's own frame from its bones: fingers (wrist -> knuckles), across (little finger -> index)
-            // and out of the palm (for a right hand, fingers x across points out of the palm).
-            var fingers = middle.position - hand.position;
-            var across = (index.position - little.position).normalized;
-            var palmOut = Vector3.Cross(fingers, across).normalized;
-            grip = hand.position + fingers * ShovelPalmAlong + palmOut * ShovelPalmDepth;
-            // The handle runs across the fist; the blade's face looks the way the palm does.
-            var up = ShovelTopTowardThumb ? across : -across;
-            rot = Quaternion.LookRotation(Vector3.ProjectOnPlane(palmOut, up), up) * Quaternion.Euler(ShovelTwist);
+            if (PalmGrip(animator, false, out var leftGrip, out _, out _) && (grip - leftGrip).magnitude > ShovelMinHandGap)
+            {
+                // Two hands: the handle runs from the left fist up to the right one. The blade lies flat to the floor
+                // as far as the handle's slope allows (its face toward up, leaning the way the body faces).
+                var up = (grip - leftGrip).normalized;
+                var face = Vector3.ProjectOnPlane(animator.transform.up + animator.transform.forward * 0.25f, up);
+                rot = Quaternion.LookRotation(face, up);
+            }
+            else
+            {
+                // One hand: the handle runs across the fist; the blade's face looks the way the palm does.
+                var up = ShovelTopTowardThumb ? across : -across;
+                rot = Quaternion.LookRotation(Vector3.ProjectOnPlane(palmOut, up), up) * Quaternion.Euler(ShovelTwist);
+            }
         }
         else
         {
@@ -243,10 +255,34 @@ public class CrewVisual : MonoBehaviour
 
         // The prop's origin is the blade end; slide it (in its own scaled units) so the grip point is on the handle.
         var pos = grip - rot * new Vector3(0f, ShovelGripUpHandle * worldScale.y, 0f);
-        shovel.SetParent(null, true);
+        if (shovel.parent != hand)
+        {
+            shovel.SetParent(null, true);
+            shovel.localScale = worldScale;
+            shovel.SetParent(hand, true);
+        }
         shovel.SetPositionAndRotation(pos, rot);
-        shovel.localScale = worldScale;
-        shovel.SetParent(hand, true);
+    }
+
+    /// <summary>
+    /// Where a fist holds a handle: the hand's own frame from its bones, fingers (wrist -> knuckles), across (little
+    /// finger -> index) and out of the palm. False if the rig has no finger bones.
+    /// </summary>
+    static bool PalmGrip(Animator animator, bool right, out Vector3 grip, out Vector3 across, out Vector3 palmOut)
+    {
+        grip = across = palmOut = Vector3.zero;
+        var hand = animator.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+        var index = animator.GetBoneTransform(right ? HumanBodyBones.RightIndexProximal : HumanBodyBones.LeftIndexProximal);
+        var middle = animator.GetBoneTransform(right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal) ?? index;
+        var little = animator.GetBoneTransform(right ? HumanBodyBones.RightLittleProximal : HumanBodyBones.LeftLittleProximal)
+                     ?? animator.GetBoneTransform(right ? HumanBodyBones.RightRingProximal : HumanBodyBones.LeftRingProximal);
+        if (hand == null || index == null || middle == null || little == null || index == little) return false;
+        var fingers = middle.position - hand.position;
+        across = (index.position - little.position).normalized;
+        // A right hand's fingers x across points out of the palm; a left hand is the mirror image.
+        palmOut = (right ? Vector3.Cross(fingers, across) : Vector3.Cross(across, fingers)).normalized;
+        grip = hand.position + fingers * ShovelPalmAlong + palmOut * ShovelPalmDepth;
+        return true;
     }
 
     static GameObject shovelSource;

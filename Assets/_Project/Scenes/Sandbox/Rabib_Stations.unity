@@ -152,6 +152,9 @@ MonoBehaviour:
   repairDuration: 3
   statusLight: {fileID: 0}
   unlockSeconds: 3
+  pullAngle: 55
+  pullSeconds: 1
+  leverReach: 1.6
 --- !u!4 &63833542
 Transform:
   m_ObjectHideFlags: 0
@@ -357,6 +360,11 @@ MonoBehaviour:
   workDuration: 3
   repairDuration: 3
   statusLight: {fileID: 0}
+  spinEnabled: 1
+  wheelMeshOverride: {fileID: 0}
+  maxSpinDegrees: 120
+  turnSmoothTime: 0.12
+  restSmoothTime: 0.5
 --- !u!4 &129281427
 Transform:
   m_ObjectHideFlags: 0

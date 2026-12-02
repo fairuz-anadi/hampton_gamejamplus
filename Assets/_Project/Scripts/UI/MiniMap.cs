@@ -91,7 +91,7 @@ public class MiniMap : MonoBehaviour
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (mode != LoadSceneMode.Single || FindAnyObjectByType<MiniMap>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
+        if (mode == LoadSceneMode.Additive || FindAnyObjectByType<MiniMap>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
         var prefab = Resources.Load<GameObject>("MiniMap");
         if (prefab == null)
         {

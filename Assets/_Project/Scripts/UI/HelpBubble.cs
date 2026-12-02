@@ -42,7 +42,7 @@ public class HelpBubble : MonoBehaviour
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (mode != LoadSceneMode.Single || FindAnyObjectByType<HelpBubble>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
+        if (mode == LoadSceneMode.Additive || FindAnyObjectByType<HelpBubble>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
         new GameObject("[HelpBubble]").AddComponent<HelpBubble>();
     }
 

@@ -26,7 +26,7 @@ public class MastSway : MonoBehaviour
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (mode != LoadSceneMode.Single || FindAnyObjectByType<MastSway>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
+        if (mode == LoadSceneMode.Additive || FindAnyObjectByType<MastSway>() != null || !GameSystems.IsGameplayScene(scene.name)) return;
         new GameObject("[MastSway]").AddComponent<MastSway>();
     }
 

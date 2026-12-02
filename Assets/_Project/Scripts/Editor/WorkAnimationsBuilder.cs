@@ -74,25 +74,40 @@ public static class WorkAnimationsBuilder
     // bends it a lot can tilt the whole body forward (lean, degrees) to keep the hips and legs upright.
     // The loop closes on its own: the first key is repeated at the end.
 
-    /// <summary>Boiler, right hand on the shovel: scoop low by the coal, lift, swing it up into the firebox, back down.</summary>
+    /// <summary>
+    /// Boiler, both hands on the shovel (CrewVisual runs the handle from the right hand down through the left): drive the
+    /// blade into the coal heap in front of the furnace, lift, pitch it forward into the firebox, back down.
+    /// Targets (Logs/WorkPreview/muscles.txt prints the blade's end per frame, in metres from the feet): scoop, blade
+    /// about 0.45 forward and 0.4 up, in the heap (ShipDeckBuilder's CoalHeap, top 0.42 m); throw, blade about 1 m
+    /// forward at the firebox mouth (0.3-1.2 m up). The stance's shoulders sit at about 1.2 m, so a lower scoop would
+    /// need a deeper crouch, not just arm muscles.
+    /// For this rig's arms: Down-Up -1 with Front-Back -0.55..-1 points the arm forward and down in front of the body;
+    /// Front-Back -1 is level with the shoulder. With the arm hanging, Front-Back only twists it.
+    /// </summary>
     static Key[] Shovel(AnimationClip sword)
     {
-        // Sword_Attack's first frame: knees bent, feet apart, leaning in. A worker's stance.
-        Key Stance(float t) => new Key(t, sword, 0f);
+        // Sword_Attack's first frame: knees bent, feet apart, leaning in. A worker's stance. A lean tilts the whole body,
+        // legs too, so the thighs swing forward by about as much (the stance's own 0.05 / 0.47, + 0.3 at 18 degrees).
+        Key Stance(float t, float lean = 0f) => new Key(t, sword, 0f, lean)
+            .S("Left Upper Leg Front-Back", 0.05f + lean / 60f).S("Right Upper Leg Front-Back", 0.47f + lean / 60f);
         return new[]
         {
-            Stance(0f).S("Chest Front-Back", -1.1f).S("Head Nod Down-Up", -0.45f)
-                .S("Right Arm Down-Up", -0.55f).S("Right Arm Front-Back", -0.45f).S("Right Forearm Stretch", 0.85f).S("Right Hand Down-Up", 0f)
-                .S("Left Arm Down-Up", -0.45f).S("Left Arm Front-Back", -0.3f).S("Left Forearm Stretch", 0.5f),
-            Stance(0.5f).S("Chest Front-Back", -0.8f).S("Head Nod Down-Up", -0.25f)
-                .S("Right Arm Down-Up", -0.1f).S("Right Arm Front-Back", -0.75f).S("Right Forearm Stretch", 0.6f).S("Right Hand Down-Up", 0f)
-                .S("Left Arm Down-Up", -0.3f).S("Left Arm Front-Back", -0.4f).S("Left Forearm Stretch", 0.45f),
-            Stance(0.8f).S("Chest Front-Back", -0.6f).S("Head Nod Down-Up", 0f)
-                .S("Right Arm Down-Up", 0.35f).S("Right Arm Front-Back", -0.95f).S("Right Forearm Stretch", 0.95f).S("Right Hand Down-Up", 0f)
-                .S("Left Arm Down-Up", -0.35f).S("Left Arm Front-Back", -0.2f).S("Left Forearm Stretch", 0.5f),
-            Stance(1.1f).S("Chest Front-Back", -0.9f).S("Head Nod Down-Up", -0.3f)
-                .S("Right Arm Down-Up", -0.3f).S("Right Arm Front-Back", -0.35f).S("Right Forearm Stretch", 0.6f).S("Right Hand Down-Up", 0f)
-                .S("Left Arm Down-Up", -0.45f).S("Left Arm Front-Back", -0.2f).S("Left Forearm Stretch", 0.5f),
+            // Scoop: bent over, right fist back by the hip, left arm reaching down the handle into the heap.
+            Stance(0f, 18f).S("Spine Front-Back", -1f).S("Chest Front-Back", -1.1f).S("UpperChest Front-Back", -1.4f).S("Head Nod Down-Up", -0.3f)
+                .S("Right Arm Down-Up", -0.4f).S("Right Arm Front-Back", 0.2f).S("Right Forearm Stretch", 0.3f).S("Right Hand Down-Up", 0f)
+                .S("Left Arm Down-Up", -0.6f).S("Left Arm Front-Back", -0.62f).S("Left Forearm Stretch", 1f).S("Left Hand Down-Up", 0f),
+            // Lift: straightening up, the load coming up level.
+            Stance(0.45f, 8f).S("Spine Front-Back", -0.5f).S("Chest Front-Back", -0.8f).S("UpperChest Front-Back", -0.9f).S("Head Nod Down-Up", -0.2f)
+                .S("Right Arm Down-Up", -0.4f).S("Right Arm Front-Back", 0.2f).S("Right Forearm Stretch", 0.3f).S("Right Hand Down-Up", 0f)
+                .S("Left Arm Down-Up", -0.6f).S("Left Arm Front-Back", -0.7f).S("Left Forearm Stretch", 1f).S("Left Hand Down-Up", 0f),
+            // Throw: right fist up by the chest, left arm out in front and below it, the blade pitched into the firebox.
+            Stance(0.75f).S("Chest Front-Back", -0.5f).S("UpperChest Front-Back", -0.5f).S("Head Nod Down-Up", 0f)
+                .S("Right Arm Down-Up", -0.05f).S("Right Arm Front-Back", -0.6f).S("Right Forearm Stretch", 0.45f).S("Right Hand Down-Up", 0f)
+                .S("Left Arm Down-Up", -0.35f).S("Left Arm Front-Back", -0.9f).S("Left Forearm Stretch", 0.95f).S("Left Hand Down-Up", 0f),
+            // Back down for the next load.
+            Stance(1.1f, 10f).S("Spine Front-Back", -0.6f).S("Chest Front-Back", -0.9f).S("UpperChest Front-Back", -1.1f).S("Head Nod Down-Up", -0.25f)
+                .S("Right Arm Down-Up", -0.4f).S("Right Arm Front-Back", 0.1f).S("Right Forearm Stretch", 0.35f).S("Right Hand Down-Up", 0f)
+                .S("Left Arm Down-Up", -0.6f).S("Left Arm Front-Back", -0.68f).S("Left Forearm Stretch", 1f).S("Left Hand Down-Up", 0f),
         };
     }
 
