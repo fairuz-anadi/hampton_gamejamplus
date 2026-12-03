@@ -34,7 +34,7 @@ public class AutoFollowCamera : MonoBehaviour
 
     [Header("Follow")]
     [Tooltip("Seconds to catch up with the character's position. Small = tight, big = floaty.")]
-    [Range(0f, 1f)] public float followSmoothTime = 0.12f;
+    [Range(0f, 1f)] public float followSmoothTime = 0.16f;
 
     [Header("Automatic rotation")]
     [Tooltip("Seconds to swing behind the character after it turns. Bigger = lazier.")]
@@ -62,15 +62,15 @@ public class AutoFollowCamera : MonoBehaviour
     [Tooltip("Comfort zone round the camera. Walls entering it ease the camera in.")]
     [Range(0.05f, 1f)] public float collisionRadius = 0.45f;
     [Tooltip("Hard limit round the camera, about the size of its near plane. Walls entering it push the camera in at once.")]
-    [Range(0.05f, 0.5f)] public float hardRadius = 0.35f;
+    [Range(0.05f, 0.5f)] public float hardRadius = 0.22f;
     [Tooltip("Gap kept between the camera and whatever blocked it.")]
     [Range(0f, 1f)] public float collisionPadding = 0.15f;
     [Tooltip("Closest the camera may get to the focus point.")]
     [Min(0.1f)] public float minDistance = 0.9f;
     [Tooltip("Seconds to ease in when a wall enters the comfort zone.")]
-    [Range(0.01f, 1f)] public float pullInSmoothTime = 0.1f;
+    [Range(0.01f, 1f)] public float pullInSmoothTime = 0.2f;
     [Tooltip("Seconds to ease back out once the wall is gone.")]
-    [Range(0.01f, 2f)] public float returnSmoothTime = 0.35f;
+    [Range(0.01f, 2f)] public float returnSmoothTime = 0.9f;
     [Tooltip("Other crew members (CharacterControllers) never push the camera in.")]
     public bool ignoreOtherCrew = true;
 
@@ -79,9 +79,17 @@ public class AutoFollowCamera : MonoBehaviour
              "instead of pushing in to the back of the head. Ship rooms have open tops, so this usually works. 0 = off.")]
     [Range(0f, 60f)] public float maxLift = 60f;
     [Tooltip("Seconds to rise or settle back down.")]
-    [Range(0.01f, 2f)] public float liftSmoothTime = 0.15f;
+    [Range(0.01f, 2f)] public float liftSmoothTime = 0.5f;
+
+    [Header("Steadiness")]
+    [Tooltip("Seconds the way back must stay clear before the camera eases back out (or lowers). Stops it pumping in " +
+             "and out, or up and down, as a wall edge flickers in and out of reach.")]
+    [Range(0f, 2f)] public float settleDelay = 0.45f;
+    [Tooltip("Fastest the camera may slide in or out along its arm, in metres per second.")]
+    [Min(0.5f)] public float maxArmSpeed = 4f;
 
     readonly RaycastHit[] hits = new RaycastHit[16];
+    float armGoal, liftGoal, armClearSince = -1f, liftLowerSince = -1f, clock; // clock: own time, so fixed-dt tests work too
     Vector3 focus, focusVelocity;
     float yaw, yawVelocity;
     float arm, armVelocity;
@@ -130,6 +138,7 @@ public class AutoFollowCamera : MonoBehaviour
         arm = FullArm;
         armVelocity = 0f;
         lift = liftVelocity = 0f;
+        armGoal = arm; liftGoal = 0f; armClearSince = liftLowerSince = -1f;
         initialised = true;
         Tick(0f);
     }
@@ -142,6 +151,7 @@ public class AutoFollowCamera : MonoBehaviour
 
         if (dt > 0f)
         {
+            clock += dt;
             focus = followSmoothTime > 0f
                 ? Vector3.SmoothDamp(focus, FocusPoint(), ref focusVelocity, followSmoothTime, Mathf.Infinity, dt)
                 : FocusPoint();
@@ -150,7 +160,14 @@ public class AutoFollowCamera : MonoBehaviour
 
         float fullArm = FullArm;
         if (dt > 0f && maxLift > 0f)
-            lift = Mathf.SmoothDamp(lift, ChooseLift(fullArm), ref liftVelocity, liftSmoothTime, Mathf.Infinity, dt);
+        {
+            // Rise at once (a wall is in the way), but only come back down once the lower angle has stayed clear.
+            float want = ChooseLift(fullArm);
+            if (want >= liftGoal) { liftGoal = want; liftLowerSince = -1f; }
+            else if (liftLowerSince < 0f) liftLowerSince = clock;
+            else if (clock - liftLowerSince >= settleDelay) { liftGoal = want; liftLowerSince = -1f; }
+            lift = Mathf.SmoothDamp(lift, liftGoal, ref liftVelocity, liftSmoothTime, 90f, dt);
+        }
         Vector3 armDir = ArmDirection(lift);
 
         // Two casts: the wide one eases the camera in when it brushes a corner, the thin one is a hard
@@ -159,8 +176,12 @@ public class AutoFollowCamera : MonoBehaviour
         float hard = Mathf.Max(minDistance, ClearDistance(focus, armDir, fullArm, hardRadius));
         if (dt > 0f)
         {
-            float smooth = comfort < arm ? pullInSmoothTime : returnSmoothTime;
-            arm = Mathf.SmoothDamp(arm, comfort, ref armVelocity, smooth, Mathf.Infinity, dt);
+            // Same idea for the arm: in straight away, out only after the way back has stayed clear a moment.
+            if (comfort <= armGoal) { armGoal = comfort; armClearSince = -1f; }
+            else if (armClearSince < 0f) armClearSince = clock;
+            else if (clock - armClearSince >= settleDelay) { armGoal = comfort; armClearSince = -1f; }
+            float smooth = armGoal < arm ? pullInSmoothTime : returnSmoothTime;
+            arm = Mathf.SmoothDamp(arm, armGoal, ref armVelocity, smooth, maxArmSpeed, dt);
         }
         if (arm > hard) { arm = hard; armVelocity = Mathf.Min(armVelocity, 0f); }
 
@@ -218,14 +239,18 @@ public class AutoFollowCamera : MonoBehaviour
             var mouse = UnityEngine.InputSystem.Mouse.current;
             if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
             {
-                Vector2 d = mouse.delta.ReadValue();
+                Vector2 d = MouseLookDelta(mouse.delta.ReadValue());
                 lookYaw += d.x * mouseSensitivity * speed;
                 lookPitch -= d.y * mouseSensitivity * speed;
             }
             foreach (var pad in UnityEngine.InputSystem.Gamepad.all)
             {
+                // A radial deadzone, rescaled so the stick still reaches full speed: a worn stick resting a little off
+                // centre must not creep the camera round (and the player with it, since W walks where it looks).
                 Vector2 s = pad.rightStick.ReadValue();
-                if (s.sqrMagnitude < 0.02f) continue;
+                float m = s.magnitude;
+                if (m < StickDeadzone) continue;
+                s = s / m * Mathf.InverseLerp(StickDeadzone, 1f, Mathf.Min(m, 1f));
                 lookYaw += s.x * stickSpeed * speed * dt;
                 lookPitch -= s.y * stickSpeed * speed * 0.6f * dt;
             }
@@ -237,6 +262,31 @@ public class AutoFollowCamera : MonoBehaviour
         tilt = lookSmoothTime > 0f ? Mathf.SmoothDamp(tilt, lookPitch, ref tiltVelocity, lookSmoothTime, Mathf.Infinity, dt) : lookPitch;
         yaw = Mathf.Repeat(yaw, 360f);
         lookYaw = yaw + Mathf.DeltaAngle(yaw, lookYaw);
+    }
+
+    // Playtest: "holding only W, he slowly drifts left". W walks where the camera looks, and on a laptop a hand resting
+    // on the touchpad feeds the camera a trickle of 1-2 pixel moves, so the view (and the walk) crept round. Mouse look
+    // now wakes only once the pointer has clearly moved (MouseWakePixels within MouseWakeSeconds), then passes every
+    // move through until the mouse rests for MouseRestSeconds. Real mouse look feels the same; stray twitches are ignored.
+    const float StickDeadzone = 0.25f;
+    const float MouseWakePixels = 4f, MouseWakeSeconds = 0.15f, MouseRestSeconds = 0.25f;
+    float mouseAwakeUntil = -1f, mouseGatherStart = -1f;
+    Vector2 mouseGathered;
+
+    Vector2 MouseLookDelta(Vector2 d)
+    {
+        float now = Time.unscaledTime;
+        if (d == Vector2.zero) return Vector2.zero;
+        if (now < mouseAwakeUntil) { mouseAwakeUntil = now + MouseRestSeconds; return d; }
+        // Asleep: gather this burst; wake (and use it) once it adds up to a real move, else let it go.
+        if (mouseGatherStart < 0f || now - mouseGatherStart > MouseWakeSeconds) { mouseGatherStart = now; mouseGathered = Vector2.zero; }
+        mouseGathered += d;
+        if (mouseGathered.magnitude < MouseWakePixels) return Vector2.zero;
+        mouseAwakeUntil = now + MouseRestSeconds;
+        var all = mouseGathered;
+        mouseGathered = Vector2.zero;
+        mouseGatherStart = -1f;
+        return all;
     }
 
     /// <summary>The arm from the focus to the camera, tilted up by extra degrees of lift.</summary>

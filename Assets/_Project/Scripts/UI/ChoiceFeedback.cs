@@ -46,7 +46,7 @@ public class ChoiceFeedback : MonoBehaviour
     Canvas canvas;
     RectTransform card, toast, hint;
     CanvasGroup cardGroup, toastGroup, hintGroup, dimGroup;
-    Text cardKind, cardTitle, cardNote, toastHead, toastBody, hintName, hintLine;
+    Text cardKind, cardTitle, cardNote, toastHead, toastBody, hintName, hintLine, hintKeyRefuse, hintKeyReport;
     readonly Text[] cardRows = new Text[3], cardValues = new Text[3];
 
     // What's been explained this run: reports (obey and fake together), refusals, time running out.
@@ -260,10 +260,11 @@ public class ChoiceFeedback : MonoBehaviour
         // A crewmate who isn't one of the players says it; not the Stoker if there's anyone else.
         var bots = CrewRegistry.All.Where(a => a.IsBot).ToList();
         var who = bots.FirstOrDefault(a => !a.IsStoker) ?? bots.FirstOrDefault();
-        hintName.text = who != null ? HudText.Seat(who.Seat) : "A crewmate";
+        hintName.text = ((who != null ? HudText.Seat(who.Seat) : "A crewmate") + "  ·  whispering").ToUpperInvariant();
         string refuse = HudText.KeyFor(HudText.Key.Refuse, hintOrder.Assignee as Component);
         string report = HudText.KeyFor(HudText.Key.Report, hintOrder.Assignee as Component);
-        hintLine.text = $"Psst. You can say no.\n<b>{refuse}</b>  refuse     <b>{report}</b>  done";
+        hintKeyRefuse.text = refuse;
+        hintKeyReport.text = report;
         hintUntil = Time.unscaledTime + hintSeconds;
     }
 
@@ -321,15 +322,44 @@ public class ChoiceFeedback : MonoBehaviour
         toastHead = Label(toast, body, 18, Brass, new Vector2(0f, 17f), new Vector2(520f, 26f), TextAnchor.MiddleLeft);
         toastBody = Label(toast, body, 24, Cream, new Vector2(0f, -15f), new Vector2(520f, 34f), TextAnchor.MiddleLeft);
 
-        // The hint: a paper whisper bubble, bottom left above the Captain's strip, like the crew's own.
-        var hintSize = new Vector2(420f, 128f);
+        // The hint: a crewmate's whisper, bottom left above the Captain's strip. Upright (no tilt: rotated text goes
+        // soft), a rounded navy card like the Captain's box, a brass bar on the left and real keycaps for the keys.
+        var hintSize = new Vector2(470f, 150f);
         hint = Panel(root, "Hint", Vector2.zero, Vector2.zero, new Vector2(40f + hintSize.x * 0.5f, 250f + hintSize.y * 0.5f), hintSize, out hintGroup);
-        hint.localRotation = Quaternion.Euler(0f, 0f, 0.8f);
-        Box(hint, new Color(0f, 0f, 0f, 0.35f), new Vector2(7f, -9f), hintSize);
-        Box(hint, new Color(0.97f, 0.93f, 0.84f, 0.98f), Vector2.zero, hintSize);
-        hintName = Label(hint, body, 20, new Color(0.55f, 0.2f, 0.15f), new Vector2(0f, 42f), new Vector2(370f, 26f), TextAnchor.MiddleLeft);
-        hintLine = Label(hint, italic, 32, new Color(0.23f, 0.16f, 0.11f), new Vector2(0f, -14f), new Vector2(370f, 84f), TextAnchor.MiddleLeft);
-        hintLine.lineSpacing = 1.15f;
+        Rounded(hint, "Shadow", new Color(0f, 0f, 0f, 0.55f), new Vector2(0f, -6f), hintSize + new Vector2(36f, 36f), true);
+        Rounded(hint, "Edge", new Color(Brass.r, Brass.g, Brass.b, 0.35f), Vector2.zero, hintSize + new Vector2(3f, 3f), false);
+        Rounded(hint, "Back", Navy, Vector2.zero, hintSize, false);
+        Rounded(hint, "Bar", Brass, new Vector2(-hintSize.x * 0.5f + 14f, 0f), new Vector2(6f, hintSize.y - 34f), false);
+        float left = -hintSize.x * 0.5f + 34f;
+        hintName = Label(hint, body, 19, Brass, new Vector2(left, 46f), new Vector2(400f, 26f), TextAnchor.MiddleLeft);
+        hintName.rectTransform.pivot = new Vector2(0f, 0.5f);
+        hintLine = Label(hint, body, 30, Cream, new Vector2(left, 8f), new Vector2(410f, 40f), TextAnchor.MiddleLeft);
+        hintLine.rectTransform.pivot = new Vector2(0f, 0.5f);
+        hintLine.text = "Psst. You can say no.";
+        hintKeyRefuse = Keycap(hint, body, new Vector2(left, -42f), "refuse", out var refuseWord);
+        hintKeyReport = Keycap(hint, body, new Vector2(left + 64f + refuseWord + 34f, -42f), "done", out _);
+    }
+
+    static Image Rounded(RectTransform parent, string name, Color c, Vector2 pos, Vector2 size, bool soft)
+    {
+        var img = UiShapes.Panel(parent, name, c, soft);
+        img.rectTransform.anchoredPosition = pos;
+        img.rectTransform.sizeDelta = size;
+        return img;
+    }
+
+    /// <summary>A cream keycap with the key on it and a word after it; returns the key's Text so it can change
+    /// between keyboard and gamepad. <paramref name="wordWidth"/> is how wide the word came out, for the next one.</summary>
+    static Text Keycap(RectTransform parent, Font font, Vector2 leftCentre, string word, out float wordWidth)
+    {
+        var cap = Rounded(parent, "Keycap", Cream, leftCentre + new Vector2(21f, 0f), new Vector2(42f, 36f), false);
+        var key = Label(cap.rectTransform, font, 22, Navy, Vector2.zero, new Vector2(42f, 36f), TextAnchor.MiddleCenter);
+        key.fontStyle = FontStyle.Bold;
+        var w = Label(parent, font, 22, DimCream, leftCentre + new Vector2(54f, 0f), new Vector2(160f, 36f), TextAnchor.MiddleLeft);
+        w.rectTransform.pivot = new Vector2(0f, 0.5f);
+        w.text = word;
+        wordWidth = w.preferredWidth;
+        return key;
     }
 
     static RectTransform Panel(RectTransform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size, out CanvasGroup group)
