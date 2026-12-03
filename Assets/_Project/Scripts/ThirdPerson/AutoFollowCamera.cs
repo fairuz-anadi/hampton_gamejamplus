@@ -194,7 +194,51 @@ public class AutoFollowCamera : MonoBehaviour
             ? Quaternion.Slerp(Quaternion.LookRotation(toFocus, Vector3.up), framed, Mathf.Clamp01(arm / fullArm))
             : framed;
 
+        // Talking to the Captain: ease round to a side-on two-shot so both faces show (playtest: "I can't see any of
+        // their faces", the camera sat behind the player, who hid him).
+        bool talking = CaptainTalk.IsOpen && CaptainTalk.Talker != null && CaptainOnDeck.Instance != null
+                       && target != null && CaptainTalk.Talker.transform.root == target.root;
+        if (dt > 0f) talkBlend = Mathf.SmoothDamp(talkBlend, talking ? 1f : 0f, ref talkBlendVelocity, 0.35f, Mathf.Infinity, dt);
+        if (!talking) talkSide = 0;
+        if (talkBlend > 0.001f && CaptainOnDeck.Instance != null && TalkShot(out var shotPos, out var shotRot))
+        {
+            float w = Mathf.SmoothStep(0f, 1f, talkBlend);
+            camPos = Vector3.Lerp(camPos, shotPos, w);
+            rot = Quaternion.Slerp(rot, shotRot, w);
+        }
+
         transform.SetPositionAndRotation(camPos, rot);
+    }
+
+    float talkBlend, talkBlendVelocity;
+    int talkSide; // which side of the pair the two-shot sits, picked once per conversation
+    Vector3 talkLook;
+
+    /// <summary>Beside the player and the Captain, a little behind the player, at eye height, looking between them.</summary>
+    bool TalkShot(out Vector3 pos, out Quaternion rot)
+    {
+        Vector3 me = target.position + Vector3.up * 1.5f;
+        Vector3 him = CaptainOnDeck.Instance.HeadTop - Vector3.up * 0.55f;
+        Vector3 axis = him - me; axis.y = 0f;
+        // Only a conversation at talking distance (and never a broken pose): otherwise keep the normal camera.
+        if (axis.sqrMagnitude < 0.01f || axis.sqrMagnitude > 16f || float.IsNaN(him.x)) { pos = transform.position; rot = transform.rotation; return false; }
+        axis.Normalize();
+        Vector3 side = Vector3.Cross(Vector3.up, axis);
+        Vector3 mid = (me + him) * 0.5f;
+        const float Want = 3.0f;
+        Vector3 Dir(int s) => (side * s * 0.85f - axis * 0.5f + Vector3.up * 0.12f).normalized;
+        if (talkSide == 0)
+        {
+            float right = ClearDistance(mid, Dir(1), Want, collisionRadius), left = ClearDistance(mid, Dir(-1), Want, collisionRadius);
+            talkSide = right >= left ? 1 : -1;
+        }
+        Vector3 dir = Dir(talkSide);
+        float dist = Mathf.Max(1.1f, ClearDistance(mid, dir, Want, hardRadius));
+        pos = mid + dir * dist;
+        // Aim a little above the heads, so they sit below the middle and his speech card has room over them.
+        talkLook = mid + Vector3.up * 0.25f;
+        rot = Quaternion.LookRotation(talkLook - pos, Vector3.up);
+        return true;
     }
 
     void UpdateYaw(float dt)

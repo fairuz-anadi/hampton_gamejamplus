@@ -53,6 +53,8 @@ public class CaptainTalk : MonoBehaviour
 
     /// <summary>A conversation is on screen.</summary>
     public static bool IsOpen { get; private set; }
+    /// <summary>Who he's talking to, while IsOpen (the follow camera frames the two of them).</summary>
+    public static Component Talker { get; private set; }
 
     void Start()
     {
@@ -80,6 +82,14 @@ public class CaptainTalk : MonoBehaviour
         {
             bool speaker = CaptainDirector.Instance != null && CaptainDirector.Instance.IsSpeaking;
             if (!playing || speaker || Flat(talker.transform.position) > leaveRange) Close();
+            // Turn to face him, so the camera's two-shot sees both faces (walking still turns them away).
+            else
+            {
+                var to = captain.transform.position - talker.transform.position;
+                to.y = 0f;
+                if (to.sqrMagnitude > 0.01f)
+                    talker.transform.rotation = Quaternion.RotateTowards(talker.transform.rotation, Quaternion.LookRotation(to), 360f * Time.deltaTime);
+            }
         }
 
         near = null;
@@ -125,6 +135,7 @@ public class CaptainTalk : MonoBehaviour
     {
         if (who == null) return;
         talker = who;
+        Talker = who;
         IsOpen = true;
         pages = LineFor(who).Split('\n');
         page = 0;
@@ -153,6 +164,7 @@ public class CaptainTalk : MonoBehaviour
     void Close()
     {
         talker = null;
+        Talker = null;
         pages = null;
         IsOpen = false;
         talkGesture?.Dispose();
@@ -350,7 +362,7 @@ public class CaptainTalk : MonoBehaviour
         cap.anchoredPosition = new Vector2(30f, 0f);
         cap.sizeDelta = new Vector2(38f, 30f);
         keyText = Label(cap, F(theme ? theme.body : null), 18, Navy, Vector2.zero, new Vector2(38f, 30f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f));
-        moreText = Label(promptRect, F(theme ? theme.body : null), 22, Cream, new Vector2(20f, 0f), new Vector2(110f, 30f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f));
+        moreText = Label(promptRect, F(theme ? theme.body : null), 22, Cream, new Vector2(44f, 0f), new Vector2(110f, 30f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f));
         arrow = Box(promptRect, "Arrow", Brass, new Vector2(-14f, 0f), new Vector2(10f, 10f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f)).rectTransform;
         arrow.localRotation = Quaternion.Euler(0f, 0f, 45f);
 

@@ -13,8 +13,18 @@ using UnityEngine;
 /// Development builds keep the debug keys and panel. Release builds drop them, add README.txt and pack
 /// ThePromisedPort_Windows_v1.0.zip next to the build folder (use this for RC1, RC2 and the jam submission).
 /// </summary>
+[InitializeOnLoad]
 public static class BuildWindows
 {
+    // Touching Temp/BuildRelease.request (e.g. from a terminal) runs the release build in an open editor.
+    const string ReleaseRequest = "Temp/BuildRelease.request";
+    static BuildWindows() => EditorApplication.update += () =>
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || !File.Exists(ReleaseRequest)) return;
+        File.Delete(ReleaseRequest);
+        Release();
+    };
+
     public const string Version = "1.0";
     const string ExeName = "ThePromisedPort.exe";
     const string ZipFolderName = "ThePromisedPort";

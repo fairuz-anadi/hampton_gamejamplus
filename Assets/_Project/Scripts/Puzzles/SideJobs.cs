@@ -1,0 +1,542 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+/// <summary>
+/// Easy side jobs that need a little thinking (playtest: "add tasks with passwords, or that need the player's
+/// intelligence"). They fill the quiet between the Captain's orders and show in the mission panel when you have no
+/// order. Each one is a number code worked out from clues on the deck, new every run:
+///   The purser's safe (wireless room): the code is the year on a brass plaque in the corridor.
+///   The cargo locker (corridor):       add up the numbers stencilled on three crates along the promenade.
+///   The signal lamp (bow):             count the lamp's blinks (three groups) and enter them at the signal box.
+/// Opening each one turns up a small piece of the story. Optional: nothing is lost by skipping them, and the Captain's
+/// orders always come first. Props are built in code where there's free deck; E on them reads a clue or opens the
+/// lock (CodeLock). Spawns itself in the Ship scene. Owner: Anadi.
+/// </summary>
+public class SideJobs : MonoBehaviour
+{
+    public static SideJobs Instance { get; private set; }
+
+    [Tooltip("Seconds into the voyage before the first side job is offered.")]
+    public float firstAfter = 25f;
+    [Tooltip("Seconds between finishing one side job and offering the next.")]
+    public float gap = 15f;
+    public float useRange = 1.7f;
+
+    /// <summary>One side job, as the mission panel shows it.</summary>
+    public class Job
+    {
+        public string Title;
+        public System.Func<string>[] Steps;
+        public System.Func<int> Step;
+        public string Code;
+        public Transform Lock;
+        public string LockName, RewardTitle;
+        public string[] RewardLines;
+        public bool Done;
+        public string StepText => Steps[Mathf.Clamp(Step(), 0, Steps.Length - 1)]();
+    }
+
+    /// <summary>The side job on offer right now, or null (none yet, all done, or between jobs).</summary>
+    public Job Current
+    {
+        get
+        {
+            if (!offering) return null;
+            foreach (var j in jobs) if (!j.Done) return j;
+            return null;
+        }
+    }
+
+    readonly List<Job> jobs = new List<Job>();
+    readonly List<(Transform t, string verb, System.Action<Component> use)> props = new List<(Transform, string, System.Action<Component>)>();
+    readonly List<Vector3> taken = new List<Vector3>();
+    readonly Dictionary<Component, bool> wasHeld = new Dictionary<Component, bool>();
+    bool built, offering;
+    float voyageStart = -1f, nextOfferAt;
+    System.Random rnd;
+    Font font;
+
+    // The signal lamp.
+    Renderer lampBulb;
+    Light lampLight;
+    string lampCode;
+    Material bulbOn, bulbOff;
+
+    // The prompt over whatever's in reach.
+    RectTransform canvasRect, prompt;
+    CanvasGroup promptGroup;
+    Text promptText;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Init()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode == LoadSceneMode.Additive || scene.name != "Ship" || Instance != null) return;
+        new GameObject("[SideJobs]").AddComponent<SideJobs>();
+    }
+
+    void Awake() => Instance = this;
+    void OnDestroy() { if (Instance == this) Instance = null; }
+
+    void Update()
+    {
+        var gm = GameManager.Instance;
+        bool voyage = gm != null && gm.State >= GameState.Part1 && gm.State <= GameState.Part3 && !gm.Overboard;
+        if (!voyage) { offering = false; if (prompt != null) promptGroup.alpha = 0f; return; }
+        if (voyageStart < 0f) voyageStart = Time.time;
+
+        // The deck's NavMesh is baked at runtime (CrewRoster); place props once it's there.
+        if (!built)
+        {
+            if (Time.time - voyageStart < 2f || !NavMesh.SamplePosition(new Vector3(0f, 0f, 30f), out _, 3f, NavMesh.AllAreas)) return;
+            Build();
+            built = true;
+            nextOfferAt = voyageStart + firstAfter;
+        }
+        if (!offering && Time.time >= nextOfferAt) offering = true;
+
+        BlinkLamp();
+        Interact();
+    }
+
+    // ---------- Using the props ----------
+
+    void Interact()
+    {
+        Component nearWho = null;
+        int nearIndex = -1;
+        float best = useRange;
+        foreach (var c in CrewRegistry.All)
+        {
+            if (c.IsBot || !(c is Component comp) || !CanUse(comp)) continue;
+            for (int i = 0; i < props.Count; i++)
+            {
+                if (props[i].t == null) continue;
+                float d = Flat(props[i].t.position - comp.transform.position);
+                if (d < best) { best = d; nearWho = comp; nearIndex = i; }
+            }
+        }
+
+        // E (or A) on the press, from whoever is in reach.
+        if (nearWho != null)
+        {
+            var src = nearWho.GetComponent<IInteractSource>();
+            bool held = src != null && src.InteractHeld;
+            wasHeld.TryGetValue(nearWho, out bool was);
+            wasHeld[nearWho] = held;
+            if (held && !was) props[nearIndex].use(nearWho);
+        }
+
+        // The prompt, over the prop.
+        float dt = Time.unscaledDeltaTime;
+        bool show = nearWho != null && !CodeLock.IsOpen && !ClueCloseUp.IsOpen && Camera.main != null;
+        promptGroup.alpha = Mathf.MoveTowards(promptGroup.alpha, show ? 1f : 0f, dt * 6f);
+        if (show)
+        {
+            promptText.text = $"{HudText.KeyFor(HudText.Key.Interact, nearWho)}   {props[nearIndex].verb}";
+            Vector3 sp = Camera.main.WorldToScreenPoint(props[nearIndex].t.position + Vector3.up * 0.9f);
+            if (sp.z > 0f && RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, sp, null, out var local)) prompt.anchoredPosition = local;
+        }
+    }
+
+    /// <summary>Free hands and nothing else wanting their E: no station, no Captain, no bottle, no open card.</summary>
+    static bool CanUse(Component who)
+    {
+        if (CaptainTalk.IsOpen || ChartView.IsOpen || CodeLock.IsOpen) return false;
+        var it = who.GetComponent<Interactor>();
+        if (it != null && (it.NearestStation != null || it.IsCarrying || it.IsSteering)) return false;
+        if (ShipClues.NearBottle(who.transform.position) || ShipClues.ReadingPaper) return false;
+        var cap = CaptainOnDeck.Instance;
+        if (cap != null && Flat(cap.Position - who.transform.position) < 2f) return false;
+        return true;
+    }
+
+    void Solved(Job job, Component who)
+    {
+        if (job.Done) return;
+        job.Done = true;
+        nextOfferAt = Time.time + gap;
+        offering = false;
+        ClueCloseUp.Show(job.Lock, who, job.RewardTitle, job.RewardLines);
+        Debug.Log($"[SideJobs] Solved: {job.Title} ({job.Code})");
+    }
+
+    // ---------- The three jobs ----------
+
+    void Build()
+    {
+        rnd = new System.Random();
+        var theme = UiTheme.Load();
+        font = theme != null && theme.title != null ? theme.title : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        BuildPrompt();
+        BuildSafe();
+        BuildCrates();
+        BuildLamp();
+        Debug.Log($"[SideJobs] Ready: {jobs.Count} side jobs ({string.Join(", ", jobs.ConvertAll(j => j.Title + " = " + j.Code))})");
+    }
+
+    void BuildSafe()
+    {
+        int year = 1900 + rnd.Next(3, 13);
+        if (!WallSpot(9f, 15.5f, out var plaquePos, out var normal)) return;
+        var safePos = FloorSpot(56.8f, 63.2f, new Vector3(0.7f, 0.85f, 0.6f));
+        if (safePos == null) return;
+
+        var plaque = new GameObject("SideJob_Plaque").transform;
+        plaque.SetParent(transform, false);
+        plaque.SetPositionAndRotation(plaquePos + normal * 0.03f, Quaternion.LookRotation(-normal));
+        Block(plaque, Vector3.zero, new Vector3(0.95f, 0.6f, 0.04f), new Color(0.72f, 0.55f, 0.25f), false);
+        Words(plaque, new Vector3(0f, 0f, -0.03f), "SS PROMISED PORT\nLAUNCHED " + year, 0.0016f, new Color(0.15f, 0.1f, 0.05f), 90);
+
+        var safe = Prop("SideJob_Safe", safePos.Value, new Vector3(0.7f, 0.85f, 0.6f), new Color(0.2f, 0.22f, 0.25f));
+        Block(safe, new Vector3(0f, 0.5f, -0.31f), new Vector3(0.22f, 0.22f, 0.04f), new Color(0.8f, 0.66f, 0.3f), false); // the dial
+        Words(safe, new Vector3(0f, 0.75f, -0.32f), "PURSER", 0.004f, new Color(0.86f, 0.68f, 0.34f), 40);
+
+        bool readPlaque = false;
+        var job = new Job
+        {
+            Title = "Open the purser's safe",
+            Code = year.ToString(),
+            Lock = safe,
+            RewardTitle = "INSIDE THE SAFE",
+            RewardLines = new[] { "A second ice warning, stamped RECEIVED.", "Someone read it. Then locked it away." },
+        };
+        job.Steps = new System.Func<string>[] { () => "Find the plaque · corridor", () => "Its year opens the safe", () => "Opened" };
+        job.Step = () => job.Done ? 2 : readPlaque ? 1 : 0;
+        jobs.Add(job);
+        props.Add((plaque, "Read the plaque", who =>
+        {
+            readPlaque = true;
+            ClueCloseUp.Show(plaque, who, "BRASS PLAQUE", new[] { "SS PROMISED PORT", $"Launched {year}." });
+        }));
+        props.Add((safe, "Open the safe", who =>
+        {
+            if (job.Done) { ClueCloseUp.Show(safe, who, job.RewardTitle, job.RewardLines); return; }
+            CodeLock.Open("THE PURSER'S SAFE", job.Code, safe, who, () => Solved(job, who));
+        }));
+    }
+
+    void BuildCrates()
+    {
+        var spots = new List<Vector3>();
+        for (int i = 0; i < 3; i++)
+        {
+            // Spread along the promenade: one in each third.
+            float z0 = 18f + i * 12.5f;
+            var p = FloorSpot(z0, z0 + 11f, new Vector3(0.75f, 0.75f, 0.75f));
+            if (p == null) return;
+            spots.Add(p.Value);
+        }
+        var lockPos = FloorSpot(8.8f, 15.5f, new Vector3(0.6f, 1.5f, 0.5f));
+        if (lockPos == null) return;
+
+        var numbers = new int[3];
+        int sum = 0;
+        var seen = new bool[3];
+        for (int i = 0; i < 3; i++)
+        {
+            numbers[i] = rnd.Next(11, 30);
+            sum += numbers[i];
+            var crate = Prop($"SideJob_Crate{i + 1}", spots[i], new Vector3(0.75f, 0.75f, 0.75f), new Color(0.55f, 0.38f, 0.2f));
+            // The number on every side and the top, so it reads from anywhere.
+            for (int f = 0; f < 4; f++)
+            {
+                var face = Quaternion.Euler(0f, f * 90f, 0f);
+                Words(crate, face * new Vector3(0f, 0.38f, -0.39f), numbers[i].ToString(), 0.012f, new Color(0.95f, 0.92f, 0.8f), 60, face);
+            }
+            Words(crate, new Vector3(0f, 0.77f, 0f), numbers[i].ToString(), 0.012f, new Color(0.95f, 0.92f, 0.8f), 60, Quaternion.Euler(90f, 0f, 0f));
+            int k = i;
+            props.Add((crate, "Look at the crate", who =>
+            {
+                seen[k] = true;
+                ClueCloseUp.Show(crate, who, $"CRATE No. {numbers[k]}", new[] { $"Stencilled on every side: {numbers[k]}." });
+            }));
+            // Walking right up to one counts as reading it too.
+            var watch = crate.gameObject.AddComponent<SeenWhenNear>();
+            watch.onSeen = () => seen[k] = true;
+        }
+
+        var locker = Prop("SideJob_Locker", lockPos.Value, new Vector3(0.6f, 1.5f, 0.5f), new Color(0.32f, 0.36f, 0.4f));
+        Words(locker, new Vector3(0f, 1.25f, -0.26f), "CARGO", 0.004f, new Color(0.86f, 0.68f, 0.34f), 40);
+        var job = new Job
+        {
+            Title = "Open the cargo locker",
+            Code = sum.ToString(),
+            Lock = locker,
+            RewardTitle = "INSIDE THE LOCKER",
+            RewardLines = new[] { "Lifejackets. Forty of them.", "There are two thousand people aboard." },
+        };
+        int Seen() { int n = 0; foreach (var s in seen) if (s) n++; return n; }
+        job.Steps = new System.Func<string>[] { () => $"Find 3 numbered crates  {Seen()}/3", () => "Add them up · locker", () => "Opened" };
+        job.Step = () => job.Done ? 2 : Seen() >= 3 ? 1 : 0;
+        jobs.Add(job);
+        props.Add((locker, "Open the locker", who =>
+        {
+            if (job.Done) { ClueCloseUp.Show(locker, who, job.RewardTitle, job.RewardLines); return; }
+            CodeLock.Open("CARGO LOCKER", job.Code, locker, who, () => Solved(job, who));
+        }));
+    }
+
+    void BuildLamp()
+    {
+        var boxPos = FloorSpot(72.4f, 75.6f, new Vector3(0.6f, 1.1f, 0.5f));
+        if (boxPos == null) return;
+        lampCode = $"{rnd.Next(1, 5)}{rnd.Next(1, 5)}{rnd.Next(1, 5)}";
+
+        var box = Prop("SideJob_SignalBox", boxPos.Value, new Vector3(0.6f, 1.1f, 0.5f), new Color(0.45f, 0.12f, 0.1f));
+        Words(box, new Vector3(0f, 0.9f, -0.26f), "SIGNAL", 0.004f, new Color(0.95f, 0.92f, 0.8f), 40);
+        // The lamp on a post beside it, high enough to see from the bridge.
+        var post = Block(box, new Vector3(0.45f, 1.3f, 0f), new Vector3(0.08f, 2.6f, 0.08f), new Color(0.2f, 0.2f, 0.22f), false);
+        _ = post;
+        var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Destroy(bulb.GetComponent<Collider>());
+        bulb.name = "Lamp";
+        bulb.transform.SetParent(box, false);
+        bulb.transform.localPosition = new Vector3(0.45f, 2.75f, 0f);
+        bulb.transform.localScale = Vector3.one * 0.32f;
+        lampBulb = bulb.GetComponent<Renderer>();
+        bulbOn = Unlit(new Color(1f, 0.92f, 0.6f));
+        bulbOff = Unlit(new Color(0.18f, 0.16f, 0.12f));
+        lampBulb.sharedMaterial = bulbOff;
+        lampLight = new GameObject("LampLight", typeof(Light)).GetComponent<Light>();
+        lampLight.transform.SetParent(bulb.transform, false);
+        lampLight.type = LightType.Point;
+        lampLight.color = new Color(1f, 0.85f, 0.55f);
+        lampLight.range = 6f;
+        lampLight.intensity = 0f;
+
+        bool nearBox = false;
+        var job = new Job
+        {
+            Title = "Answer the signal lamp · bow",
+            Code = lampCode,
+            Lock = box,
+            RewardTitle = "THE LAMP ANSWERS",
+            RewardLines = new[] { "Three short. Three long. Three short.", "Someone out there is asking for help." },
+        };
+        job.Steps = new System.Func<string>[] { () => "Count the lamp's blinks", () => "Enter them · signal box", () => "Answered" };
+        job.Step = () => job.Done ? 2 : nearBox ? 1 : 0;
+        jobs.Add(job);
+        var watch = box.gameObject.AddComponent<SeenWhenNear>();
+        watch.range = 3f;
+        watch.onSeen = () => nearBox = true;
+        props.Add((box, "Use the signal box", who =>
+        {
+            if (job.Done) { ClueCloseUp.Show(box, who, job.RewardTitle, job.RewardLines); return; }
+            CodeLock.Open("SIGNAL BOX", job.Code, box, who, () => Solved(job, who));
+        }));
+    }
+
+    /// <summary>The lamp blinks its code while its job is on offer: 3 groups of 1-4 flashes, then a long rest.</summary>
+    void BlinkLamp()
+    {
+        if (lampBulb == null) return;
+        var cur = Current;
+        bool on = false;
+        if (cur != null && cur.Code == lampCode && !cur.Done)
+        {
+            const float Flash = 0.35f, Dark = 0.4f, Between = 1.4f, Rest = 3f;
+            float cycle = Rest;
+            foreach (char ch in lampCode) cycle += (ch - '0') * (Flash + Dark) + Between;
+            float t = Mathf.Repeat(Time.time, cycle);
+            foreach (char ch in lampCode)
+            {
+                int n = ch - '0';
+                float len = n * (Flash + Dark);
+                if (t < len) { on = Mathf.Repeat(t, Flash + Dark) < Flash; break; }
+                t -= len;
+                if (t < Between) break;
+                t -= Between;
+            }
+        }
+        lampBulb.sharedMaterial = on ? bulbOn : bulbOff;
+        lampLight.intensity = on ? 3f : 0f;
+    }
+
+    // ---------- Finding free deck ----------
+
+    /// <summary>A walkable spot between z0 and z1 with room for a prop this size, clear of stations and other props.</summary>
+    Vector3? FloorSpot(float z0, float z1, Vector3 size)
+    {
+        var xs = new[] { -4.9f, 4.9f, -3.8f, 3.8f, -2.4f, 2.4f };
+        var tries = new List<Vector3>();
+        for (float z = z0 + 0.5f; z <= z1 - 0.5f; z += 0.7f)
+            foreach (var x in xs) tries.Add(new Vector3(x, 0f, z));
+        // Shuffle, so the props aren't in the same place every run.
+        for (int i = tries.Count - 1; i > 0; i--) { int j = rnd.Next(i + 1); (tries[i], tries[j]) = (tries[j], tries[i]); }
+        foreach (var p in tries)
+        {
+            if (!NavMesh.SamplePosition(p, out var hit, 0.5f, NavMesh.AllAreas) || Flat(hit.position - p) > 0.35f) continue;
+            var floor = hit.position;
+            var half = size * 0.5f + new Vector3(0.25f, 0f, 0.25f);
+            if (Physics.CheckBox(floor + Vector3.up * (size.y * 0.5f + 0.08f), half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue;
+            bool clear = true;
+            foreach (var s in StationRegistry.All) if (Flat(s.Position - floor) < 2.6f) { clear = false; break; }
+            foreach (var t in taken) if (Flat(t - floor) < 2.2f) { clear = false; break; }
+            if (!clear) continue;
+            taken.Add(floor);
+            return floor;
+        }
+        Debug.LogWarning($"[SideJobs] No free deck between z {z0} and {z1} for a {size} prop.");
+        return null;
+    }
+
+    /// <summary>A side wall between z0 and z1, at eye height, for something hung on it.</summary>
+    bool WallSpot(float z0, float z1, out Vector3 point, out Vector3 normal)
+    {
+        for (int i = 0; i < 40; i++)
+        {
+            float z = Mathf.Lerp(z0, z1, (float)rnd.NextDouble());
+            float side = rnd.Next(2) == 0 ? -1f : 1f;
+            var from = new Vector3(0f, 1.55f, z);
+            if (!Physics.Raycast(from, new Vector3(side, 0f, 0f), out var hit, 8f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            if (hit.distance < 3f || hit.collider.bounds.size.y < 2f || Mathf.Abs(hit.normal.x) < 0.9f) continue;
+            point = hit.point;
+            normal = hit.normal;
+            taken.Add(new Vector3(point.x, 0f, point.z));
+            return true;
+        }
+        point = normal = Vector3.zero;
+        Debug.LogWarning("[SideJobs] No wall for the plaque.");
+        return false;
+    }
+
+    // ---------- Building bits ----------
+
+    /// <summary>A solid prop standing on the deck, facing the ship's centreline, that crew walk round.</summary>
+    Transform Prop(string name, Vector3 floor, Vector3 size, Color color)
+    {
+        var root = new GameObject(name).transform;
+        root.SetParent(transform, false);
+        var face = new Vector3(-floor.x, 0f, 0f);
+        root.SetPositionAndRotation(floor, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? -face.normalized : Vector3.back));
+        Block(root, new Vector3(0f, size.y * 0.5f, 0f), size, color, true);
+        var obstacle = root.gameObject.AddComponent<NavMeshObstacle>();
+        obstacle.shape = NavMeshObstacleShape.Box;
+        obstacle.center = new Vector3(0f, size.y * 0.5f, 0f);
+        obstacle.size = size;
+        obstacle.carving = true;
+        return root;
+    }
+
+    static Transform Block(Transform parent, Vector3 local, Vector3 size, Color color, bool collider)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        if (!collider) Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = local;
+        go.transform.localScale = size;
+        go.GetComponent<Renderer>().sharedMaterial = Lit(color);
+        return go.transform;
+    }
+
+    /// <summary>Words painted on a prop: a small world-space canvas, so it's hidden behind walls like anything else.</summary>
+    void Words(Transform parent, Vector3 local, string text, float scale, Color color, int size, Quaternion? rot = null)
+    {
+        var canvas = new GameObject("Words", typeof(RectTransform), typeof(Canvas)).GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        var rt = (RectTransform)canvas.transform;
+        rt.SetParent(parent, false);
+        rt.localPosition = local;
+        rt.localRotation = rot ?? Quaternion.identity;
+        rt.localScale = Vector3.one * scale;
+        rt.sizeDelta = new Vector2(600f, 200f);
+        var t = new GameObject("Text", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        t.transform.SetParent(rt, false);
+        t.font = font;
+        t.fontSize = size;
+        t.color = color;
+        t.alignment = TextAnchor.MiddleCenter;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        t.text = text;
+        t.raycastTarget = false;
+        var tr = t.rectTransform;
+        tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one;
+        tr.offsetMin = tr.offsetMax = Vector2.zero;
+    }
+
+    static readonly Dictionary<Color, Material> mats = new Dictionary<Color, Material>();
+
+    static Material Lit(Color c)
+    {
+        if (mats.TryGetValue(c, out var m) && m != null) return m;
+        var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        m = new Material(shader) { color = c };
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.25f);
+        mats[c] = m;
+        return m;
+    }
+
+    static Material Unlit(Color c)
+    {
+        var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+        var m = new Material(shader) { color = c };
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        return m;
+    }
+
+    void BuildPrompt()
+    {
+        var canvas = new GameObject("SideJobPrompt", typeof(Canvas), typeof(CanvasScaler)).GetComponent<Canvas>();
+        canvas.transform.SetParent(transform, false);
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 29;
+        var scaler = canvas.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+        canvasRect = (RectTransform)canvas.transform;
+        prompt = new GameObject("Prompt", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+        prompt.SetParent(canvasRect, false);
+        prompt.sizeDelta = new Vector2(340f, 46f);
+        promptGroup = prompt.GetComponent<CanvasGroup>();
+        promptGroup.alpha = 0f;
+        promptGroup.blocksRaycasts = false;
+        var back = UiShapes.Panel(prompt, "Back", new Color(0.03f, 0.04f, 0.07f, 0.75f));
+        back.rectTransform.anchorMin = Vector2.zero; back.rectTransform.anchorMax = Vector2.one;
+        back.rectTransform.offsetMin = back.rectTransform.offsetMax = Vector2.zero;
+        promptText = new GameObject("Text", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        promptText.transform.SetParent(prompt, false);
+        var theme = UiTheme.Load();
+        promptText.font = theme != null && theme.body != null ? theme.body : font;
+        promptText.fontSize = 24;
+        promptText.color = new Color(0.97f, 0.93f, 0.84f);
+        promptText.alignment = TextAnchor.MiddleCenter;
+        promptText.raycastTarget = false;
+        var r = promptText.rectTransform;
+        r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one;
+        r.offsetMin = r.offsetMax = Vector2.zero;
+    }
+
+    static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
+
+    /// <summary>Calls back once any human player walks within range (a crate read in passing).</summary>
+    class SeenWhenNear : MonoBehaviour
+    {
+        public float range = 1.6f;
+        public System.Action onSeen;
+        bool seen;
+
+        void Update()
+        {
+            if (seen) return;
+            foreach (var c in CrewRegistry.All)
+                if (!c.IsBot && c is Component comp && Flat(comp.transform.position - transform.position) < range)
+                {
+                    seen = true;
+                    onSeen?.Invoke();
+                    return;
+                }
+        }
+    }
+}
