@@ -11,6 +11,9 @@ public static class PlayShip
     static PlayShip() => EditorApplication.update += () =>
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || !System.IO.File.Exists(Request)) return;
+        // Pick up scripts edited outside Unity first (it only refreshes on focus); play once that compile is done.
+        AssetDatabase.Refresh();
+        if (EditorApplication.isCompiling) return;
         System.IO.File.Delete(Request);
         Run();
     };

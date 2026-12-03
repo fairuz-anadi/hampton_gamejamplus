@@ -52,7 +52,7 @@ public class AutoFollowCamera : MonoBehaviour
     [Tooltip("Degrees per second at full right-stick deflection.")]
     [Min(1f)] public float stickSpeed = 160f;
     [Tooltip("Seconds the turn takes to catch up with the mouse. Small = snappy, big = floaty.")]
-    [Range(0f, 0.3f)] public float lookSmoothTime = 0.06f;
+    [Range(0f, 0.3f)] public float lookSmoothTime = 0.08f;
     [Tooltip("How far the mouse may tilt the view up or down from the framing pitch, in degrees.")]
     public Vector2 pitchRange = new Vector2(-14f, 30f);
 
@@ -60,13 +60,13 @@ public class AutoFollowCamera : MonoBehaviour
     [Tooltip("Layers that block the camera (walls, machinery). The character's own colliders are always ignored.")]
     public LayerMask collisionMask = ~0;
     [Tooltip("Comfort zone round the camera. Walls entering it ease the camera in.")]
-    [Range(0.05f, 1f)] public float collisionRadius = 0.45f;
+    [Range(0.05f, 1f)] public float collisionRadius = 0.32f;
     [Tooltip("Hard limit round the camera, about the size of its near plane. Walls entering it push the camera in at once.")]
     [Range(0.05f, 0.5f)] public float hardRadius = 0.22f;
     [Tooltip("Gap kept between the camera and whatever blocked it.")]
     [Range(0f, 1f)] public float collisionPadding = 0.15f;
     [Tooltip("Closest the camera may get to the focus point.")]
-    [Min(0.1f)] public float minDistance = 0.9f;
+    [Min(0.1f)] public float minDistance = 1.5f; // closer and a high camera ends up inside the hat (playtest)
     [Tooltip("Seconds to ease in when a wall enters the comfort zone.")]
     [Range(0.01f, 1f)] public float pullInSmoothTime = 0.2f;
     [Tooltip("Seconds to ease back out once the wall is gone.")]
@@ -77,7 +77,7 @@ public class AutoFollowCamera : MonoBehaviour
     [Header("Rise over walls")]
     [Tooltip("When a wall is right behind the character, the camera may rise this many degrees to look over it " +
              "instead of pushing in to the back of the head. Ship rooms have open tops, so this usually works. 0 = off.")]
-    [Range(0f, 60f)] public float maxLift = 60f;
+    [Range(0f, 60f)] public float maxLift = 30f; // 60 swung it overhead under the bridge roof (playtest)
     [Tooltip("Seconds to rise or settle back down.")]
     [Range(0.01f, 2f)] public float liftSmoothTime = 0.5f;
 
@@ -188,7 +188,7 @@ public class AutoFollowCamera : MonoBehaviour
         Vector3 camPos = focus + armDir * arm;
 
         // Up close (pushed in by a wall) blend towards looking straight at the character so it stays in frame.
-        var framed = Quaternion.Euler(Mathf.Clamp(pitch + lift + tilt, -10f, 89f), yaw, 0f);
+        var framed = Quaternion.Euler(Mathf.Clamp(pitch + lift + tilt, -10f, 72f), yaw, 0f);
         Vector3 toFocus = focus - camPos;
         var rot = toFocus.sqrMagnitude > 1e-4f
             ? Quaternion.Slerp(Quaternion.LookRotation(toFocus, Vector3.up), framed, Mathf.Clamp01(arm / fullArm))
@@ -293,7 +293,7 @@ public class AutoFollowCamera : MonoBehaviour
     Vector3 ArmDirection(float extraLift)
     {
         float elevation = Mathf.Atan2(height, distance) * Mathf.Rad2Deg + extraLift + tilt;
-        float e = Mathf.Clamp(elevation, -80f, 85f) * Mathf.Deg2Rad;
+        float e = Mathf.Clamp(elevation, -80f, 68f) * Mathf.Deg2Rad; // never straight down on the head
         return Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, Mathf.Sin(e), -Mathf.Cos(e));
     }
 
@@ -305,7 +305,9 @@ public class AutoFollowCamera : MonoBehaviour
         {
             float clear = ClearDistance(focus, ArmDirection(l), fullArm, collisionRadius);
             if (clear >= fullArm * 0.75f) return l;
-            if (clear > bestClear + 0.05f) { bestClear = clear; bestLift = l; }
+            // Only rise when it buys real room: under a roof every angle is short, and rising just looks down on the head.
+            if (l == 0f) bestClear = clear;
+            else if (clear > bestClear + 0.6f) { bestClear = clear; bestLift = l; }
         }
         return bestLift;
     }
@@ -329,11 +331,23 @@ public class AutoFollowCamera : MonoBehaviour
             var col = h.collider;
             if (col.transform.IsChildOf(root)) continue;
             if (ignoreOtherCrew && (col is CharacterController || col.GetComponentInParent<ICrewActor>() != null)) continue; // bots too (Anadi)
+            // Props (the wheel, chairs, the telegraph) don't push the camera: it can't rise over them up close, and
+            // minDistance then put the lens inside them (playtest: the wheel's hub filled the screen). Only walls do.
+            if (IsSmallProp(col)) continue;
             best = Mathf.Min(best, h.distance - collisionPadding);
         }
         // The decks over you have no colliders (the NavMesh mustn't see them): stay under the ceiling anyway.
         best = Mathf.Min(best, ShipCeiling.ClearDistance(origin, dir, maxDist));
         return Mathf.Max(0f, best);
+    }
+
+    [Tooltip("Colliders whose longest side is under this many metres are props the camera passes, not walls.")]
+    public float propSize = 1.8f;
+
+    bool IsSmallProp(Collider col)
+    {
+        var size = col.bounds.size;
+        return Mathf.Max(size.x, Mathf.Max(size.y, size.z)) < propSize;
     }
 
     void OnDrawGizmosSelected()

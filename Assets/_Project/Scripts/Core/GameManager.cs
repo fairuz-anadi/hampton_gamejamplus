@@ -179,6 +179,8 @@ public class GameManager : MonoBehaviour
             return;
         }
         Overboard = true;
+        var sky = FindAnyObjectByType<DayNightCycle>(); // the film plays at this same hour (playtest: "it jumps to night")
+        RunRecord.OverboardPhase = sky != null ? sky.Phase : -1f;
         StopAllCoroutines();
         OrderDirector.Instance?.Stop();
         ChoiceFeedback.Dismiss();
@@ -188,12 +190,12 @@ public class GameManager : MonoBehaviour
 
     IEnumerator OverboardThenResults(int seat)
     {
-        // Real time: a pause menu or a card mustn't stretch it, and his line is on screen meanwhile.
-        yield return new WaitForSecondsRealtime(overboardBeat);
+        if (PauseMenu.Instance != null && PauseMenu.Instance.IsPaused) PauseMenu.Instance.Resume();
+        // On the ship, at this hour: his last word, then he throws them over the bow rail (real time throughout).
+        yield return OverboardThrow.Play(seat);
         EndingEvaluator.ResolveOverboard(seat);
         var stoker = CrewRegistry.Stoker;
         if (stoker != null) RunRecord.StokerSeat = stoker.Seat;
-        if (PauseMenu.Instance != null && PauseMenu.Instance.IsPaused) PauseMenu.Instance.Resume();
         SetState(GameState.Results);
         LoadScene(resultsScene);
     }

@@ -281,98 +281,104 @@ public class EndingCinematic : MonoBehaviour
     {
         int seat = Mathf.Max(1, RunRecord.OverboardSeat);
         string who = CrewRegistry.SeatName(seat);
-        Phase("Night", 0.35f);
+        // The same hour as on the ship when it happened; night only if nothing was recorded (a preview or test).
+        if (RunRecord.OverboardPhase >= 0f && cycle != null) cycle.SetPhase(RunRecord.OverboardPhase);
+        else Phase("Night", 0.35f);
         mood.ApplyImmediate(2);
         Ambience(Bank?.seaHull, 0.5f);
         Loop(creakSound, Bank?.hullCreak, 0.3f);
         Loop(floodSound, Bank?.wind, 0.25f);
         yield return Black(0.5f);
 
-        // The open bow deck (z 72-76), starboard side: the rail runs along x 5.8, about 1 m high.
-        const float Z = 74.2f, RailX = 5.8f, RailTop = 1.0f;
-        var victim = Crew(seat - 1, new Vector3(5.1f, 0f, Z), 90f, null);
-        Swap(victim, ("Fixing_Kneeling", set.struck), ("Interact", set.falling));
-        var captain = Captain(new Vector3(2.5f, 0f, Z - 0.05f), 90f);
-        Swap(captain, ("Hit_Head", set.shove));
-        Play(captain, "Formal", 0f);
+        // Shots 1-2 (the shove and the fall) already played on the ship (OverboardThrow) unless this is a preview.
+        if (!RunRecord.OverboardSeenOnDeck)
+        {
+            // The open bow deck (z 72-76), starboard side: the rail runs along x 5.8, about 1 m high.
+            const float Z = 74.2f, RailX = 5.8f, RailTop = 1.0f;
+            var victim = Crew(seat - 1, new Vector3(5.1f, 0f, Z), 90f, null);
+            Swap(victim, ("Fixing_Kneeling", set.struck), ("Interact", set.falling));
+            var captain = Captain(new Vector3(2.5f, 0f, Z - 0.05f), 90f);
+            Swap(captain, ("Hit_Head", set.shove));
+            Play(captain, "Formal", 0f);
 
-        var capFrom = captain.transform.position;
-        var capTo = new Vector3(4.35f, 0f, Z);
-        var startAt = victim.transform.position;
-        var backAt = new Vector3(5.45f, 0f, Z);          // where the shove sends them: against the rail
-        var pivot = new Vector3(RailX, RailTop, Z);      // what they tip over
-        var facingOut = Quaternion.Euler(0f, 90f, 0f);
-        var facingIn = Quaternion.Euler(0f, 270f, 0f);   // turned round, back to the sea
-        int beat = 0;
+            var capFrom = captain.transform.position;
+            var capTo = new Vector3(4.35f, 0f, Z);
+            var startAt = victim.transform.position;
+            var backAt = new Vector3(5.45f, 0f, Z);          // where the shove sends them: against the rail
+            var pivot = new Vector3(RailX, RailTop, Z);      // what they tip over
+            var facingOut = Quaternion.Euler(0f, 90f, 0f);
+            var facingIn = Quaternion.Euler(0f, 270f, 0f);   // turned round, back to the sea
+            int beat = 0;
 
-        // 1. At the rail. He walks up behind them, they turn, his line, the shove, and over they go.
-        const float S1 = 5f;
-        yield return Shot1(S1, new Vector3(1.0f, 1.7f, 75.4f), new Vector3(4.8f, 1.1f, Z), new Vector3(2.0f, 1.55f, 75.3f), new Vector3(5.1f, 1.0f, Z), 44f,
-            k =>
-            {
-                float t = k * S1;
-                // He walks (0.3-1.5 s), stops, and talks.
-                float walk = Mathf.InverseLerp(0.3f, 1.5f, t);
-                if (beat < 2) captain.transform.position = Vector3.Lerp(capFrom, capTo, walk);
-                SetSpeed(captain, walk > 0f && walk < 1f ? 1.4f : 0f);
-                if (beat == 0 && t > 1.5f) { beat = 1; Play(captain, "Talk"); }
-                // They hear him and turn round (1.4-2.0 s).
-                if (beat < 3) victim.transform.rotation = Quaternion.Slerp(facingOut, facingIn, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.4f, 2.0f, t)));
-                Line(t > 1.3f && t < 3.2f, $"I did warn you, {who}.");
-                // The shove (3.2 s): he lunges a step; they take it in the chest and stagger back into the rail.
-                if (beat == 1 && t > 3.2f) { beat = 2; Play(captain, "Flinch", 0.08f); }
-                if (beat >= 2) captain.transform.position = Vector3.Lerp(capTo, capTo + Vector3.right * 0.3f, Mathf.InverseLerp(3.2f, 3.45f, t));
-                if (beat == 2 && t > 3.3f) { beat = 3; Play(victim, "Fixing", 0.06f); OneShot(Bank?.impactWood, 0.55f); }
-                if (beat == 3) victim.transform.position = Vector3.Lerp(startAt, backAt, Mathf.InverseLerp(3.3f, 3.55f, t));
-                // Over the rail (3.55 s on): they tip backwards round the rail top, faster and faster, flailing.
-                if (beat == 3 && t > 3.55f) { beat = 4; Play(victim, "Interact", 0.1f); OneShot(Bank?.clank, 0.4f); }
-                if (beat >= 4)
+            // 1. At the rail. He walks up behind them, they turn, his line, the shove, and over they go.
+            const float S1 = 5f;
+            yield return Shot1(S1, new Vector3(1.0f, 1.7f, 75.4f), new Vector3(4.8f, 1.1f, Z), new Vector3(2.0f, 1.55f, 75.3f), new Vector3(5.1f, 1.0f, Z), 44f,
+                k =>
                 {
-                    float u = Mathf.InverseLerp(3.55f, 4.5f, t);
-                    var tip = Quaternion.AngleAxis(-125f * u * u, Vector3.forward); // head goes out over the sea (+x)
-                    var pos = pivot + tip * (backAt - pivot);
-                    // Then they drop clear of the rail.
-                    float drop = Mathf.Max(0f, t - 4.5f);
-                    pos += new Vector3(drop * 0.9f, -4.9f * drop * drop, 0f);
-                    victim.transform.SetPositionAndRotation(pos, tip * facingIn);
-                }
-            });
-        lineGroup.alpha = 0f;
-        var fallRot = victim.transform.rotation;
+                    float t = k * S1;
+                    // He walks (0.3-1.5 s), stops, and talks.
+                    float walk = Mathf.InverseLerp(0.3f, 1.5f, t);
+                    if (beat < 2) captain.transform.position = Vector3.Lerp(capFrom, capTo, walk);
+                    SetSpeed(captain, walk > 0f && walk < 1f ? 1.4f : 0f);
+                    if (beat == 0 && t > 1.5f) { beat = 1; Play(captain, "Talk"); }
+                    // They hear him and turn round (1.4-2.0 s).
+                    if (beat < 3) victim.transform.rotation = Quaternion.Slerp(facingOut, facingIn, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.4f, 2.0f, t)));
+                    Line(t > 1.3f && t < 3.2f, $"I did warn you, {who}.");
+                    // The shove (3.2 s): he lunges a step; they take it in the chest and stagger back into the rail.
+                    if (beat == 1 && t > 3.2f) { beat = 2; Play(captain, "Flinch", 0.08f); }
+                    if (beat >= 2) captain.transform.position = Vector3.Lerp(capTo, capTo + Vector3.right * 0.3f, Mathf.InverseLerp(3.2f, 3.45f, t));
+                    if (beat == 2 && t > 3.3f) { beat = 3; Play(victim, "Fixing", 0.06f); OneShot(Bank?.impactWood, 0.55f); }
+                    if (beat == 3) victim.transform.position = Vector3.Lerp(startAt, backAt, Mathf.InverseLerp(3.3f, 3.55f, t));
+                    // Over the rail (3.55 s on): they tip backwards round the rail top, faster and faster, flailing.
+                    if (beat == 3 && t > 3.55f) { beat = 4; Play(victim, "Interact", 0.1f); OneShot(Bank?.clank, 0.4f); }
+                    if (beat >= 4)
+                    {
+                        float u = Mathf.InverseLerp(3.55f, 4.5f, t);
+                        var tip = Quaternion.AngleAxis(-125f * u * u, Vector3.forward); // head goes out over the sea (+x)
+                        var pos = pivot + tip * (backAt - pivot);
+                        // Then they drop clear of the rail.
+                        float drop = Mathf.Max(0f, t - 4.5f);
+                        pos += new Vector3(drop * 0.9f, -4.9f * drop * drop, 0f);
+                        victim.transform.SetPositionAndRotation(pos, tip * facingIn);
+                    }
+                });
+            lineGroup.alpha = 0f;
+            var fallRot = victim.transform.rotation;
 
-        // 2. From the water: they come down past the hull, the splash, and the Captain alone at the rail looking down.
-        captain.transform.SetPositionAndRotation(new Vector3(5.2f, 0f, Z - 0.1f), facingOut);
-        Play(captain, "Formal", 0f);
-        SetSpeed(captain, 0f);
-        victim.transform.SetPositionAndRotation(new Vector3(6.6f, 0.6f, Z), fallRot);
-        var fallVel = new Vector3(0.5f, -1.2f, 0f);
-        var ripple = WaterLight(new Vector3(7.2f, SeaY + 0.3f, Z - 0.4f), new Color(0.75f, 0.85f, 1f), 3.5f, 0f);
-        float splashAt = -1f;
-        const float S2 = 3.6f;
-        yield return Shot2(S2, new Vector3(11f, SeaY + 0.7f, 69.5f), new Vector3(6.2f, 0.6f, Z), new Vector3(10.6f, SeaY + 0.8f, 70.6f), new Vector3(5.9f, 0.9f, Z), 46f,
-            k =>
-            {
-                float t = k * S2;
-                if (victim == null || t < 0.25f) return;
-                if (splashAt < 0f)
+            // 2. From the water: they come down past the hull, the splash, and the Captain alone at the rail looking down.
+            captain.transform.SetPositionAndRotation(new Vector3(5.2f, 0f, Z - 0.1f), facingOut);
+            Play(captain, "Formal", 0f);
+            SetSpeed(captain, 0f);
+            victim.transform.SetPositionAndRotation(new Vector3(6.6f, 0.6f, Z), fallRot);
+            var fallVel = new Vector3(0.5f, -1.2f, 0f);
+            var ripple = WaterLight(new Vector3(7.2f, SeaY + 0.3f, Z - 0.4f), new Color(0.75f, 0.85f, 1f), 3.5f, 0f);
+            float splashAt = -1f;
+            const float S2 = 3.6f;
+            yield return Shot2(S2, new Vector3(11f, SeaY + 0.7f, 69.5f), new Vector3(6.2f, 0.6f, Z), new Vector3(10.6f, SeaY + 0.8f, 70.6f), new Vector3(5.9f, 0.9f, Z), 46f,
+                k =>
                 {
-                    // Falling, still turning over.
-                    fallVel += Vector3.down * 9.8f * Time.deltaTime;
-                    victim.transform.position += fallVel * Time.deltaTime;
-                    victim.transform.rotation = Quaternion.AngleAxis(-160f * Time.deltaTime, Vector3.forward) * victim.transform.rotation;
-                    if (victim.transform.position.y <= SeaY - 0.2f) { splashAt = t; OneShot(SplashSound.Clip, 0.95f); }
-                }
-                else
-                {
-                    // Under, and gone; the water glows white where they went in, then settles.
-                    float since = t - splashAt;
-                    victim.transform.position += Vector3.down * 2.5f * Time.deltaTime;
-                    ripple.intensity = 3.2f * Mathf.Exp(-since * 2.2f);
-                    if (since > 0.7f) { Destroy(victim); victim = null; }
-                }
-            });
-        if (victim != null) Destroy(victim);
-        Destroy(ripple.gameObject);
+                    float t = k * S2;
+                    if (victim == null || t < 0.25f) return;
+                    if (splashAt < 0f)
+                    {
+                        // Falling, still turning over.
+                        fallVel += Vector3.down * 9.8f * Time.deltaTime;
+                        victim.transform.position += fallVel * Time.deltaTime;
+                        victim.transform.rotation = Quaternion.AngleAxis(-160f * Time.deltaTime, Vector3.forward) * victim.transform.rotation;
+                        if (victim.transform.position.y <= SeaY - 0.2f) { splashAt = t; OneShot(SplashSound.Clip, 0.95f); }
+                    }
+                    else
+                    {
+                        // Under, and gone; the water glows white where they went in, then settles.
+                        float since = t - splashAt;
+                        victim.transform.position += Vector3.down * 2.5f * Time.deltaTime;
+                        ripple.intensity = 3.2f * Mathf.Exp(-since * 2.2f);
+                        if (since > 0.7f) { Destroy(victim); victim = null; }
+                    }
+                });
+            if (victim != null) Destroy(victim);
+            Destroy(ripple.gameObject);
+        }
 
         // 3. She steams on. They're left treading water by a small light in her wake, falling back into the dark.
         var lamp = WaterLight(new Vector3(11f, SeaY + 0.5f, 62f), new Color(1f, 0.78f, 0.45f), 3.5f, 2.6f);

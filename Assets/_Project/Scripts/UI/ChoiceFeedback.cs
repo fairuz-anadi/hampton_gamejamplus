@@ -116,6 +116,9 @@ public class ChoiceFeedback : MonoBehaviour
         if (!Human(o)) return;
         var entry = RunRecord.Choices.LastOrDefault(e => e.orderNumber == o.Number);
         if (entry == null) return;
+        // The Captain's last warning has the screen (MutinyWarning's banner and his spoken line): no card or note on
+        // top of it (playtest: "so many text boxes at once, it's overwhelming"). The third no ends the voyage anyway.
+        if (MutinyWatch.IsWarning(o, choice) || MutinyWatch.IsLastStraw(o, choice)) return;
 
         bool first = choice switch
         {

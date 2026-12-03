@@ -598,7 +598,8 @@ public static class ShipDeckBuilder
         Marker(s, "PickUp_IceWarning", new Vector3(0.2f, 1.0f, -0.95f), 0f);
         StatusLight(s, new Vector3(-0.2f, 1.75f, 0.4f));
         WorkSpot(s, "WorkSpot_A", new Vector3(1.1f, 0.05f, 0f), -90f);
-        Kit(s, "Furniture", "chair_A", new Vector3(1.0f, 0f, 0.1f), -90f, null, false);
+        // Pulled out at the desk's far end: on the work spot itself the player stood inside it (playtest).
+        Kit(s, "Furniture", "chair_A", new Vector3(1.0f, 0f, 1.75f), -60f, null, false);
         PointLight(s, "DeskLamp", new Vector3(0.3f, 1.6f, -0.4f), new Color(1f, 0.75f, 0.45f), 1.4f, 3f);
 
         Speaker(props, "Speaker_Wireless", new Vector3(5.4f, 2.5f, 21f), -90f);

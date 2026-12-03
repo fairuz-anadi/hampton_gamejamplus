@@ -42,6 +42,7 @@ public class CaptainTalk : MonoBehaviour
     Text promptText, lineText, moreText;
 
     Component near, talker;
+    CrewGestures.Player talkGesture; // the player talks back with their hands, instead of standing still (or pushing)
     IInteractSource lastSource;
     bool wasHeld;
     string[] pages;
@@ -64,6 +65,7 @@ public class CaptainTalk : MonoBehaviour
     void OnDestroy()
     {
         IsOpen = false;
+        talkGesture?.Dispose();
         if (canvasRect != null) Destroy(canvasRect.gameObject);
     }
 
@@ -102,6 +104,7 @@ public class CaptainTalk : MonoBehaviour
             else Advance();
         }
 
+        if (talkGesture != null && !talkGesture.Tick()) talkGesture = null;
         Type();
         Draw();
     }
@@ -128,6 +131,10 @@ public class CaptainTalk : MonoBehaviour
         shownChars = 0f;
         pauseLeft = 0.25f;
         captain.BeginConversation(who);
+        var g = CrewGestures.Load();
+        var anim = who.GetComponentInChildren<Animator>();
+        talkGesture?.Dispose();
+        talkGesture = g != null && g.talk != null && anim != null ? new CrewGestures.Player(anim, g.talk, true, 0.3f) : null;
         FitPage(pages[0]);
         CaptainNarrator.SayInPerson(pages[0]); // his recorded voice, if there is one
     }
@@ -148,6 +155,8 @@ public class CaptainTalk : MonoBehaviour
         talker = null;
         pages = null;
         IsOpen = false;
+        talkGesture?.Dispose();
+        talkGesture = null;
         captain.EndConversation();
         CaptainNarrator.StopInPerson();
     }

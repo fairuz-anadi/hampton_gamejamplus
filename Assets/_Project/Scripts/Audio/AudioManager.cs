@@ -602,6 +602,9 @@ public class AudioManager : MonoBehaviour
 
     static float Effects => GameSettings.Volume(AudioCategory.Kind.Effects);
 
+    /// <summary>A UI sting (e.g. UiStingers.Bad) at the Effects volume. For UI that isn't wired to an event here.</summary>
+    public void PlayStinger(AudioClip clip, float volume) => PlayUi(clip, volume);
+
     void PlayUi(AudioClip clip, float volume, float pitch = 1f)
     {
         if (clip == null) return;

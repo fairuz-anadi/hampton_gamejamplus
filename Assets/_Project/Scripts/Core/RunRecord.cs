@@ -64,6 +64,11 @@ public static class RunRecord
     public static int OverboardSeat;
     /// <summary>Every seat thrown overboard this run, in order. In co-op the others can sail on without them.</summary>
     public static readonly List<int> ThrownOverboard = new List<int>(3);
+    /// <summary>The ship's time of day (DayNightCycle phase, 0-1) when the voyage ended overboard, so the film plays at
+    /// the same hour instead of always at night. Negative if not recorded.</summary>
+    public static float OverboardPhase = -1f;
+    /// <summary>The throw was shown on the ship (OverboardThrow), so the Results film starts after the fall.</summary>
+    public static bool OverboardSeenOnDeck;
 
     public static void Clear()
     {
@@ -78,6 +83,8 @@ public static class RunRecord
         HasEnding = false;
         Ending = Ending.CaptainWins;
         OverboardSeat = 0;
+        OverboardPhase = -1f;
+        OverboardSeenOnDeck = false;
         ThrownOverboard.Clear();
     }
 

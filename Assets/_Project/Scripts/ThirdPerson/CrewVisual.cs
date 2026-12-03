@@ -128,7 +128,11 @@ public class CrewVisual : MonoBehaviour
         if (driveSpeed) animator.SetFloat(SpeedHash, speed < 0.08f ? 0f : speed, 0.08f, dt);
 
         // Holding Interact (or a bot working a station) while standing still: put your back into it.
-        bool work = ((player != null && player.InteractHeld) || (bot != null && (bot.IsWorking || BotChores.IsDoingChore(bot)))) && speed < 0.3f;
+        // A player only works when there's a station to work: E also talks to the Captain, reads clues and the chart,
+        // and picks things up, and those shouldn't play a work loop (playtest: "everything plays the push").
+        bool playerWorks = player != null && player.InteractHeld && interactor != null && interactor.NearestStation != null
+                           && !CaptainTalk.IsOpen && !ClueCloseUp.IsOpen && !ChartView.IsOpen;
+        bool work = (playerWorks || (bot != null && (bot.IsWorking || BotChores.IsDoingChore(bot)))) && speed < 0.3f;
         // The loop that fits the job; a different job while already working (a station broke) switches over.
         bool newJob = work && ShowWorkLoop(WorkClip());
         ShowShovel(work && shownClip != null && shownClip == WorkAnimations.Load()?.shovel);
