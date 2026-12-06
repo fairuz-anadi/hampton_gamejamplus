@@ -67,6 +67,13 @@ public class AutoFollowCamera : MonoBehaviour
     [Range(0f, 1f)] public float collisionPadding = 0.15f;
     [Tooltip("Closest the camera may get to the focus point.")]
     [Min(0.1f)] public float minDistance = 1.5f; // closer and a high camera ends up inside the hat (playtest)
+    [Tooltip("Closest the lens may come when a wall is nearer than minDistance. A wall always wins over minDistance: " +
+             "holding the camera out at minDistance put the lens inside or behind the wall, and you saw through it " +
+             "(mentor: \"sometimes I can see through the roof, the floor above shows\").")]
+    [Min(0.05f)] public float closestLens = 0.3f;
+    [Tooltip("Closer than this (backed into a wall), your own character hides, keeping its shadow, so the view isn't " +
+             "the inside of its head; the camera then looks ahead instead of down at the focus.")]
+    [Min(0f)] public float hideCharacterBelow = 0.9f;
     [Tooltip("Seconds to ease in when a wall enters the comfort zone.")]
     [Range(0.01f, 1f)] public float pullInSmoothTime = 0.2f;
     [Tooltip("Seconds to ease back out once the wall is gone.")]
@@ -172,8 +179,9 @@ public class AutoFollowCamera : MonoBehaviour
 
         // Two casts: the wide one eases the camera in when it brushes a corner, the thin one is a hard
         // limit so the lens never ends up inside a wall. One wide hard cast made corners snap the camera in.
-        float comfort = Mathf.Max(minDistance, ClearDistance(focus, armDir, fullArm, collisionRadius));
-        float hard = Mathf.Max(minDistance, ClearDistance(focus, armDir, fullArm, hardRadius));
+        // minDistance only holds while no wall is nearer: a wall within it pulls the camera in past it, never through it.
+        float hard = Mathf.Max(closestLens, ClearDistance(focus, armDir, fullArm, hardRadius));
+        float comfort = Mathf.Max(Mathf.Min(minDistance, hard), ClearDistance(focus, armDir, fullArm, collisionRadius));
         if (dt > 0f)
         {
             // Same idea for the arm: in straight away, out only after the way back has stayed clear a moment.
