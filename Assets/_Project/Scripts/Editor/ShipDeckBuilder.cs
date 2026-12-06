@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -294,7 +295,8 @@ public static class ShipDeckBuilder
         // Its top stops 4 cm under the cream band's: both used to end at y 0, and the two faces z-fought (flickered)
         // along the deck edge and under the stokehold grates (mentor: "the floor still has something overlapped").
         Prim(PrimitiveType.Cube, "HullBody", p, new Vector3(0f, -1.32f, mid), Vector3.zero, new Vector3(13.2f, 2.56f, len + 1.5f), hull);
-        Prim(PrimitiveType.Cube, "HullBand", p, new Vector3(0f, -0.15f, mid), Vector3.zero, new Vector3(13.4f, 0.3f, len + 1.7f), cream, false);
+        // Its bow end stops 2 cm short of where the bow's planking starts (z 76): the bow's own band carries on from there.
+        Prim(PrimitiveType.Cube, "HullBand", p, new Vector3(0f, -0.15f, HullBandZ.centre), Vector3.zero, new Vector3(13.4f, 0.3f, HullBandZ.length), cream, false);
         // The sea: a grid fine near the ship (the Port/Sea shader moves its vertices into swells) and coarse toward the
         // horizon, the same 600 m-per-uv as the old plane so SeaScroll's ripples keep their size.
         var seaGo = new GameObject("Sea", typeof(MeshFilter), typeof(MeshRenderer));
@@ -1086,46 +1088,7 @@ public static class ShipDeckBuilder
     /// <summary>A raked prow ahead of the bow railing and a rounded stern, so the hull isn't a box.</summary>
     static void BuildProwAndStern(Transform e)
     {
-        const float half = 6.6f, keel = -2.7f, sheer = 0.7f;
-        float stemZ = ShipLayout.Z(42.5f), bowZ = ShipLayout.Z(36.2f);
-        var m = new Mesh { name = "Prow" };
-        var verts = new List<Vector3>();
-        var tris = new List<int>();
-        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d) { int i = verts.Count; verts.AddRange(new[] { a, b, c, d }); tris.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 }); }
-        void Tri(Vector3 a, Vector3 b, Vector3 c) { int i = verts.Count; verts.AddRange(new[] { a, b, c }); tris.AddRange(new[] { i, i + 1, i + 2 }); }
-        Vector3 L0 = new Vector3(-half, keel, bowZ), L1 = new Vector3(-half, 0f, bowZ), R0 = new Vector3(half, keel, bowZ), R1 = new Vector3(half, 0f, bowZ);
-        Vector3 S0 = new Vector3(0f, keel, stemZ - 1.2f), S1 = new Vector3(0f, sheer, stemZ);
-        Quad(L0, L1, S1, S0);   // port side
-        Quad(R0, S0, S1, R1);   // starboard side
-        Tri(L1, R1, S1);        // foredeck
-        m.SetVertices(verts);
-        m.SetTriangles(tris, 0);
-        m.RecalculateNormals();
-        m.RecalculateBounds();
-        MovementPrototypeBuilder.EnsureFolder(GeneratedMeshFolder);
-        AssetDatabase.DeleteAsset($"{GeneratedMeshFolder}/Prow.asset");
-        AssetDatabase.CreateAsset(m, $"{GeneratedMeshFolder}/Prow.asset");
-        var prow = new GameObject("Prow", typeof(MeshFilter), typeof(MeshRenderer));
-        prow.transform.SetParent(e, false);
-        prow.GetComponent<MeshFilter>().sharedMesh = m;
-        prow.GetComponent<MeshRenderer>().sharedMaterial = hull;
-        prow.isStatic = true;
-
-        // Foredeck planking, cream bulwarks along the V, and the cream band carried round to the stem.
-        var deck = Object.Instantiate(prow, e);
-        deck.name = "Foredeck";
-        deck.transform.localPosition = new Vector3(0f, 0.04f, 0f);
-        deck.GetComponent<MeshRenderer>().sharedMaterial = darkWood; // triplanar grain: this mesh has no atlas UVs
-        foreach (float side in new[] { -1f, 1f })
-        {
-            var from = new Vector3(side * (half - 0.15f), 0.5f, bowZ);
-            var to = new Vector3(side * 0.12f, sheer + 0.55f, stemZ - 0.1f);
-            var dir = to - from;
-            Prim(PrimitiveType.Cube, "Bulwark", e, (from + to) * 0.5f, Quaternion.LookRotation(dir).eulerAngles, new Vector3(0.18f, 0.9f, dir.magnitude), cream, false);
-            var bandDir = new Vector3(-side * half, 0f, stemZ - bowZ);
-            Prim(PrimitiveType.Cube, "HullBand_Prow", e, new Vector3(side * (half * 0.5f + 0.06f), -0.15f, (bowZ + stemZ) * 0.5f),
-                Quaternion.LookRotation(bandDir).eulerAngles, new Vector3(0.12f, 0.3f, bandDir.magnitude), cream, false);
-        }
+        BuildBowHull(e);
 
         // Rounded stern: half an ellipse of hull, cream band round its top.
         // Top 4 cm under the SternBand's (both ended at y 0 and z-fought round the stern, like HullBody/HullBand).
@@ -1158,16 +1121,7 @@ public static class ShipDeckBuilder
                 float x = side * (6.2f + s * 0.34f);
                 return (new Vector3(x - side * 1.2f, y + 0.005f, -1.5f - s), new Vector3(x + side * 1.4f, y + 0.005f, -1.5f - s), Mathf.Pow(1f - s / 120f, 1.2f) * 0.7f);
             }, speed);
-        // Bow waves: from the stem back along each side, flaring out as they go aft.
-        foreach (float side in new[] { -1f, 1f })
-            Strip(w, side < 0 ? "BowWave_Port" : "BowWave_Starboard", foam, 52f, 52, repeat * 0.5f, s =>
-            {
-                float z = ShipLayout.Z(42.2f) - s;
-                float hullX = z > ShipLayout.Z(36.2f) ? 6.6f * (ShipLayout.Z(42.5f) - z) / 6.3f : 6.62f;
-                float spread = 0.5f + s * 0.05f;
-                float a = Mathf.Min(s, 1f) * Mathf.Pow(1f - s / 52f, 0.8f) * 0.9f;
-                return (new Vector3(side * (hullX + 0.02f), y + 0.01f, z), new Vector3(side * (hullX + spread + 0.6f), y + 0.01f, z), a);
-            }, speed);
+        BuildBowWaves(w);
 
         var sprayMat = ParticleMat("Ship_Spray", new Color(0.95f, 0.97f, 1f, 0.55f));
         foreach (float side in new[] { -1f, 1f })
@@ -1177,6 +1131,25 @@ public static class ShipDeckBuilder
             var main = spray.main;
             main.gravityModifier = 0.6f;
         }
+    }
+
+    /// <summary>Bow waves: from the stem back along each side, flaring out as they go aft (also used by OverlapFix).</summary>
+    internal static void BuildBowWaves(Transform w)
+    {
+        var foam = FoamMaterial();
+        const float y = -2.15f, speed = 4f, repeat = 18f;
+        foreach (float side in new[] { -1f, 1f })
+            Strip(w, side < 0 ? "BowWave_Port" : "BowWave_Starboard", foam, 52f, 52, repeat * 0.5f, s =>
+            {
+                // Along the prow's real waterline (it used to follow the deck's edge, up to half a metre outside
+                // the hull, so the foam floated free ahead of and beside the bow).
+                float z = ProwAtHeight(side, StemZ, y).z - 0.05f - s;
+                float hullX = z > BowZ ? Mathf.Abs(ProwAtHeight(side, z, y).x) : 6.62f;
+                float spread = 0.5f + s * 0.05f;
+                float a = Mathf.Min(s, 1f) * Mathf.Pow(1f - s / 52f, 0.8f) * 0.9f;
+                return (new Vector3(side * (hullX + 0.02f), y + 0.01f, z), new Vector3(side * (hullX + spread + 0.6f), y + 0.01f, z), a);
+            }, speed);
+
     }
 
     /// <summary>
@@ -1437,6 +1410,316 @@ public static class ShipDeckBuilder
     // ---------- Craft pass: trims, joints, rivets, rail, rope (visual only, no colliders) ----------
 
     const string GeneratedMeshFolder = "Assets/_Project/Art/Models/Generated";
+
+    // ---------- The bow ----------
+    // The prow is one surface per side between four corners: the bow end of the hull (x ±6.6 at BowZ) from the keel
+    // up to deck height, and the stem, raked forward from the keel to the top of the stem. The bow's planking, the
+    // cream band and the bow waves are all placed on that same surface, so they meet it exactly.
+    const float ProwKeel = -2.7f, ProwSheer = 0.7f, ProwHalf = 6.6f, DeckTop = 0.05f; // DeckTop: the KayKit plank tops
+    static float BowZ => ShipLayout.Z(36.2f);
+    /// <summary>The cream band down the ship's sides: from just aft of the stern to where the bow's band takes over.</summary>
+    internal static (float centre, float length) HullBandZ
+    {
+        get
+        {
+            float from = (ShipLayout.DeckLength - 1f) * 0.5f - (ShipLayout.DeckLength + 1.7f) * 0.5f;
+            return ((from + BandJoinZ) * 0.5f, BandJoinZ - from);
+        }
+    }
+    static float StemZ => ShipLayout.Z(42.5f);
+    const float BowDeckFrom = 76f; // the main deck's last tile row ends here; the bow's planking carries on from it
+    // Where the side band hands over to the bow's band: 2 cm short of the tiles' end, so the band's end face and the
+    // tiles' end face are not one plane (they fought there when both sat at z 76).
+    const float BandJoinZ = BowDeckFrom - 0.02f;
+
+    /// <summary>How far the bow's deck has risen at z (0 back at the hull's bow end, the sheer at the stem).</summary>
+    static float SheerAt(float z) => z <= BowZ ? 0f : ProwSheer * Mathf.Min(1f, (z - BowZ) / (StemZ - BowZ));
+
+    /// <summary>A point on the prow's side: u from the bow end (0) to the stem (1), v from the keel (0) to the deck (1).</summary>
+    static Vector3 ProwPoint(float side, float u, float v)
+    {
+        var b0 = new Vector3(side * ProwHalf, ProwKeel, BowZ);
+        var t0 = new Vector3(side * ProwHalf, DeckTop, BowZ);
+        var b1 = new Vector3(0f, ProwKeel, StemZ - 1.2f);
+        var t1 = new Vector3(0f, ProwSheer + DeckTop, StemZ);
+        return Vector3.Lerp(Vector3.Lerp(b0, t0, v), Vector3.Lerp(b1, t1, v), u);
+    }
+
+    /// <summary>Which way the prow's side faces at (u, v), outward.</summary>
+    static Vector3 ProwNormal(float side, float u, float v)
+    {
+        const float d = 0.01f;
+        var du = ProwPoint(side, Mathf.Min(u + d, 1f), v) - ProwPoint(side, Mathf.Max(u - d, 0f), v);
+        var dv = ProwPoint(side, u, Mathf.Min(v + d, 1f)) - ProwPoint(side, u, Mathf.Max(v - d, 0f));
+        var n = Vector3.Cross(du, dv).normalized;
+        return n.x * side < 0f ? -n : n;
+    }
+
+    /// <summary>The v at which the prow's side reaches height y, at u.</summary>
+    static float ProwVAt(float u, float y) => Mathf.Clamp01((y - ProwKeel) / (Mathf.Lerp(DeckTop, ProwSheer + DeckTop, u) - ProwKeel));
+
+    /// <summary>Where the prow's side crosses height y at z (u found by a few steps, since z depends on v too).</summary>
+    static Vector3 ProwAtHeight(float side, float z, float y)
+    {
+        float u = Mathf.Clamp01((z - BowZ) / (StemZ - BowZ));
+        for (int i = 0; i < 8; i++)
+        {
+            var p = ProwPoint(side, u, ProwVAt(u, y));
+            float dz = ProwPoint(side, Mathf.Min(u + 0.01f, 1f), ProwVAt(u, y)).z - p.z;
+            if (Mathf.Abs(dz) < 1e-6f) break;
+            u = Mathf.Clamp01(u + (z - p.z) * 0.01f / dz);
+        }
+        return ProwPoint(side, u, ProwVAt(u, y));
+    }
+
+    /// <summary>
+    /// The bow: the prow's hull sides, the planking, the cream band and the bulwarks. The old prow was wound inside
+    /// out (sides invisible from outside: you saw through to the hull's flat front; its deck invisible from above),
+    /// its planking was a copy of the whole prow lying on its sides (they flickered), and the band and bulwarks sat
+    /// flat while the deck rose, leaving dark gaps.
+    /// </summary>
+    internal static void BuildBowHull(Transform e)
+    {
+        var hullM = Loaded(hull, "Ship_Hull");
+        var creamM = Loaded(cream, "Ship_Cream");
+        var plankM = StylizedLook.Get("KK_WoodFloor");
+
+        Piece(e, "Prow", SaveMesh(ProwMesh(), "Prow"), hullM);
+        Piece(e, "Foredeck", SaveMesh(ForedeckMesh(), "Foredeck"), plankM);
+        Piece(e, "HullBand_Prow", SaveMesh(ProwBandMesh(), "ProwBand"), creamM);
+
+        // Cream bulwarks along the V, their feet 4-5 cm into the planking (they used to float up to 6 cm above it).
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var from = new Vector3(side * (ProwHalf - 0.15f), 0.5f, BowZ);
+            var to = new Vector3(side * 0.12f, ProwSheer + 0.5f, StemZ - 0.1f);
+            var dir = to - from;
+            Prim(PrimitiveType.Cube, "Bulwark", e, (from + to) * 0.5f, Quaternion.LookRotation(dir).eulerAngles, new Vector3(0.18f, 1f, dir.magnitude), creamM, false);
+        }
+    }
+
+    /// <summary>Rebuilds the bow's three meshes into their existing assets (the objects keep pointing at them).</summary>
+    internal static void RefreshBowMeshes()
+    {
+        SaveMesh(ProwMesh(), "Prow");
+        SaveMesh(ForedeckMesh(), "Foredeck");
+        SaveMesh(ProwBandMesh(), "ProwBand");
+        AssetDatabase.SaveAssets();
+    }
+
+    static GameObject Piece(Transform parent, string name, Mesh mesh, Material mat)
+    {
+        var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+        go.transform.SetParent(parent, false);
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        go.isStatic = true;
+        return go;
+    }
+
+    /// <summary>Saves a built mesh as Generated/name.asset; an existing asset is filled in place, so references keep.</summary>
+    static Mesh SaveMesh(Mesh built, string name)
+    {
+        built.name = name;
+        MovementPrototypeBuilder.EnsureFolder(GeneratedMeshFolder);
+        string path = $"{GeneratedMeshFolder}/{name}.asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (existing == null) { AssetDatabase.CreateAsset(built, path); return built; }
+        existing.Clear();
+        EditorUtility.CopySerialized(built, existing);
+        existing.name = name;
+        Object.DestroyImmediate(built);
+        EditorUtility.SetDirty(existing);
+        return existing;
+    }
+
+    /// <summary>The prow's two sides, 6 x 4 quads each, smooth-shaded, facing out; the stem is a sharp edge.</summary>
+    static Mesh ProwMesh()
+    {
+        const int nu = 6, nv = 4;
+        var verts = new List<Vector3>();
+        var tris = new List<int>();
+        foreach (float side in new[] { -1f, 1f })
+        {
+            int start = verts.Count;
+            for (int i = 0; i <= nu; i++)
+            for (int j = 0; j <= nv; j++)
+                verts.Add(ProwPoint(side, i / (float)nu, j / (float)nv));
+            for (int i = 0; i < nu; i++)
+            for (int j = 0; j < nv; j++)
+            {
+                int a = start + i * (nv + 1) + j, b = a + nv + 1, c = b + 1, d = a + 1;
+                AddQuadFacing(verts, tris, a, b, c, d, ProwNormal(side, (i + 0.5f) / nu, (j + 0.5f) / nv));
+            }
+        }
+        var m = new Mesh();
+        m.SetVertices(verts);
+        m.SetTriangles(tris, 0);
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return m;
+    }
+
+    /// <summary>Two triangles a-b-c, a-c-d, wound so they face 'facing'.</summary>
+    static void AddQuadFacing(List<Vector3> v, List<int> tris, int a, int b, int c, int d, Vector3 facing)
+    {
+        if (Vector3.Dot(Vector3.Cross(v[b] - v[a], v[c] - v[a]), facing) > 0f) tris.AddRange(new[] { a, b, c, a, c, d });
+        else tris.AddRange(new[] { a, c, b, a, d, c });
+    }
+
+    /// <summary>
+    /// The cream band round the bow, 35 cm deep along the top of the prow and 10 cm proud of it like the band down
+    /// the ship's sides, rising with the deck to the stem, where the two sides join across its front.
+    /// </summary>
+    static Mesh ProwBandMesh()
+    {
+        const int nu = 12;
+        const float depth = 0.35f, proud = 0.1f;
+        var verts = new List<Vector3>();
+        var tris = new List<int>();
+        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing)
+        {
+            int i = verts.Count;
+            verts.AddRange(new[] { a, b, c, d }); // own corners per face: flat-shaded, like the box band it meets
+            AddQuadFacing(verts, tris, i, i + 1, i + 2, i + 3, facing);
+        }
+        var edges = new Dictionary<float, (Vector3 inTop, Vector3 outTop, Vector3 outBot, Vector3 inBot, Vector3 n)[]>();
+        foreach (float side in new[] { -1f, 1f })
+        {
+            // First a straight run along the hull's side from where the side band now ends (z 76) to the bow's
+            // corner, the same depth and the same 10 cm out, so the two bands meet end to end with nothing between.
+            var ring = new (Vector3, Vector3, Vector3, Vector3, Vector3)[nu + 2];
+            var straight = new Vector3(side, 0f, 0f);
+            {
+                var inTop = new Vector3(side * ProwHalf, DeckTop, BandJoinZ);
+                var inBot = new Vector3(side * ProwHalf, DeckTop - depth, BandJoinZ);
+                ring[0] = (inTop, inTop + straight * proud, inBot + straight * proud, inBot, straight);
+            }
+            for (int i = 0; i <= nu; i++)
+            {
+                float u = i / (float)nu;
+                var inTop = ProwPoint(side, u, 1f);
+                var inBot = ProwPoint(side, u, ProwVAt(u, inTop.y - depth));
+                var n = ProwNormal(side, u, 1f); n.y = 0f; n.Normalize();
+                // Outer face plumb, 10 cm out from the hull's top edge; mitred at the corner where the straight run turns.
+                var off = n * proud;
+                if (i == 0) { var m2 = (n + straight).normalized; off = m2 * (proud / Vector3.Dot(m2, n)); }
+                var outTop = inTop + off;
+                var outBot = new Vector3(outTop.x, inBot.y, outTop.z);
+                ring[i + 1] = (inTop, outTop, outBot, inBot, n);
+            }
+            edges[side] = ring;
+            for (int i = 0; i < ring.Length - 1; i++)
+            {
+                var (aIn, aOut, aOutB, aInB, an) = ring[i];
+                var (bIn, bOut, bOutB, bInB, bn) = ring[i + 1];
+                Quad(aOut, bOut, bOutB, aOutB, an + bn);                // outer face
+                Quad(aIn, bIn, bOut, aOut, Vector3.up);                 // top
+                Quad(aInB, aOutB, bOutB, bInB, Vector3.down);           // underside
+            }
+            // Its aft end sits against the side band's front end. Only the top 5 cm stands above that band (whose top
+            // is y 0, level with the hull; this band's top is the planking's, y 0.05), so only that strip is closed.
+            {
+                var (r0In, r0Out, _, _, _) = ring[0];
+                Quad(new Vector3(r0In.x, 0f, BandJoinZ), new Vector3(r0Out.x, 0f, BandJoinZ), r0Out, r0In, Vector3.back);
+            }
+        }
+        // Across the front of the stem, where the two sides' bands meet.
+        var p = edges[-1f][nu + 1]; var q = edges[1f][nu + 1];
+        Quad(p.outTop, q.outTop, q.outBot, p.outBot, Vector3.forward);
+        { int i = verts.Count; verts.AddRange(new[] { p.inTop, q.outTop, p.outTop }); AddTriFacing(verts, tris, i, Vector3.up); }
+        { int i = verts.Count; verts.AddRange(new[] { p.inBot, p.outBot, q.outBot }); AddTriFacing(verts, tris, i, Vector3.down); }
+        var m = new Mesh();
+        m.SetVertices(verts);
+        m.SetTriangles(tris, 0);
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return m;
+    }
+
+    static void AddTriFacing(List<Vector3> v, List<int> tris, int i, Vector3 facing)
+    {
+        if (Vector3.Dot(Vector3.Cross(v[i + 1] - v[i], v[i + 2] - v[i]), facing) > 0f) tris.AddRange(new[] { i, i + 1, i + 2 });
+        else tris.AddRange(new[] { i, i + 2, i + 1 });
+    }
+
+    /// <summary>
+    /// The bow's planking: the main deck's own KayKit plank tile (floor_wood_large_dark, KK_WoodFloor), laid on the
+    /// same 4 m grid the deck uses, cut to the V of the bow and tilted up with the sheer. Same planks, size, direction
+    /// and atlas colours as the deck behind it, carried on from its last row (z 76) with no seam. Each cut tile
+    /// face is clipped exactly to the hull's top edge; the prow's side and band close it from outside.
+    /// </summary>
+    static Mesh ForedeckMesh()
+    {
+        var tile = AssetDatabase.LoadAllAssetsAtPath($"{KayKit}/Dungeon/floor_wood_large_dark.fbx").OfType<Mesh>().FirstOrDefault();
+        if (tile == null) throw new System.InvalidOperationException("ForedeckMesh: no floor_wood_large_dark mesh");
+        var tv = tile.vertices; var tuv = tile.uv; var tt = tile.triangles;
+        // The bow, seen from above: the strip that carries on from the deck, then the V to the stem.
+        var region = new[]
+        {
+            new Vector2(-ProwHalf, BowDeckFrom), new Vector2(ProwHalf, BowDeckFrom), new Vector2(ProwHalf, BowZ),
+            new Vector2(0f, StemZ), new Vector2(-ProwHalf, BowZ),
+        };
+        var verts = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var tris = new List<int>();
+        for (float cz = BowDeckFrom + 2f; cz - 2f < StemZ; cz += 4f)
+        for (float cx = -8f; cx <= 8f; cx += 4f)
+            for (int t = 0; t + 2 < tt.Length; t += 3)
+            {
+                var poly = new List<(Vector3 p, Vector2 uv)>();
+                for (int k = 0; k < 3; k++) poly.Add((tv[tt[t + k]] + new Vector3(cx, 0f, cz), tuv[tt[t + k]]));
+                for (int r = 0; r < region.Length && poly.Count >= 3; r++) poly = ClipXZ(poly, region[r], region[(r + 1) % region.Length]);
+                if (poly.Count < 3) continue;
+                int start = verts.Count;
+                foreach (var (pt, uv) in poly) { verts.Add(new Vector3(pt.x, pt.y + SheerAt(pt.z), pt.z)); uvs.Add(uv); }
+                var cross = Vector3.Cross(tv[tt[t + 1]] - tv[tt[t]], tv[tt[t + 2]] - tv[tt[t]]);
+                for (int k = 1; k + 1 < poly.Count; k++)
+                {
+                    // Keep the tile face's own winding (a cut can't flip it; the tilt is only 6 degrees).
+                    var c2 = Vector3.Cross(poly[k].p - poly[0].p, poly[k + 1].p - poly[0].p);
+                    if (c2.sqrMagnitude < 1e-12f) continue;
+                    if (Vector3.Dot(c2, cross) >= 0f) tris.AddRange(new[] { start, start + k, start + k + 1 });
+                    else tris.AddRange(new[] { start, start + k + 1, start + k });
+                }
+            }
+        // The short ends of the strip (x ±6.6, z 76-76.2) stand above the side band's top: close them.
+        foreach (float side in new[] { -1f, 1f })
+        {
+            int i = verts.Count;
+            var plank = new Vector2(0.913f, 0.839f);
+            verts.AddRange(new[] { new Vector3(side * ProwHalf, -0.01f, BowDeckFrom), new Vector3(side * ProwHalf, DeckTop, BowDeckFrom),
+                                   new Vector3(side * ProwHalf, DeckTop, BowZ), new Vector3(side * ProwHalf, -0.01f, BowZ) });
+            uvs.AddRange(new[] { plank, plank, plank, plank });
+            AddQuadFacing(verts, tris, i, i + 1, i + 2, i + 3, new Vector3(side, 0f, 0f));
+        }
+        var m = new Mesh();
+        m.SetVertices(verts);
+        m.SetUVs(0, uvs);
+        m.SetTriangles(tris, 0);
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return m;
+    }
+
+    /// <summary>One step of Sutherland-Hodgman: keeps the part of a polygon left of a to b (seen from above).</summary>
+    static List<(Vector3 p, Vector2 uv)> ClipXZ(List<(Vector3 p, Vector2 uv)> poly, Vector2 a, Vector2 b)
+    {
+        float Side((Vector3 p, Vector2 uv) q) => (b.x - a.x) * (q.p.z - a.y) - (b.y - a.y) * (q.p.x - a.x);
+        var outPoly = new List<(Vector3, Vector2)>();
+        for (int i = 0; i < poly.Count; i++)
+        {
+            var cur = poly[i]; var nxt = poly[(i + 1) % poly.Count];
+            float sc = Side(cur), sn = Side(nxt);
+            if (sc >= 0f) outPoly.Add(cur);
+            if ((sc >= 0f) != (sn >= 0f))
+            {
+                float t = sc / (sc - sn);
+                outPoly.Add((Vector3.Lerp(cur.p, nxt.p, t), Vector2.Lerp(cur.uv, nxt.uv, t)));
+            }
+        }
+        return outPoly;
+    }
 
     static void BuildCraft(Transform p)
     {
