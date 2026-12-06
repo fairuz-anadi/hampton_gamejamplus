@@ -6,7 +6,12 @@ using UnityEngine;
 /// the ceiling and you saw through the roof. This treats the whole superstructure as one solid block for the camera
 /// only: from just under the cabin floor up past the top deck, over the bays it covers. AutoFollowCamera adds it to
 /// its own collision. Owner: Rabib.
-/// Keep the numbers in step with ShipDeckBuilder (UpperBays 8-64, UpperHalfW 6.6, CabinFloorY 3.6 with a 0.2 slab).
+/// Also solid to the camera, for the same reason (QA camera sweep, mentor: "sometimes I can see through the roof"):
+///   - the fascia band (deck wall top 2.8 m up to the cabin floor) round the superstructure's ends and sides: from the
+///     open boiler room or bridge the camera slipped through it, under the block, into the cabins;
+///   - the funnel standing over the boiler room.
+/// Keep the numbers in step with ShipDeckBuilder (UpperBays 8-64, UpperHalfW 6.6, CabinFloorY 3.6 with a 0.2 slab,
+/// DeckWallTop 2.8, fascia 0.24 thick; funnel at z 1.6, 2.6 wide, 4.3-14.3 m).
 /// </summary>
 public static class ShipCeiling
 {
@@ -20,6 +25,9 @@ public static class ShipCeiling
     public const float TopY = 14f;
     /// <summary>Room kept between the lens and the ceiling: the Ship camera's near plane is 0.3 m.</summary>
     public const float Gap = 0.3f;
+    /// <summary>Top of the deck's walls: the fascia closes the band from here up to the cabin floor.</summary>
+    public const float WallTopY = 2.8f;
+    const float Fascia = 0.24f;
 
     static Transform ship;
     static float nextLook;
@@ -48,11 +56,26 @@ public static class ShipCeiling
         var s = Ship;
         if (s == null) return maxDist;
         Vector3 o = s.InverseTransformPoint(origin), d = s.InverseTransformDirection(dir);
-        var min = new Vector3(-HalfWidth - Gap, CeilingY - Gap, FromZ - Gap);
-        var max = new Vector3(HalfWidth + Gap, TopY, ToZ + Gap);
+        float best = Enter(o, d, maxDist, new Vector3(-HalfWidth, CeilingY, FromZ), new Vector3(HalfWidth, TopY, ToZ));
+        // The fascia round the ends and the sides, under the block.
+        float y0 = WallTopY, y1 = CeilingY;
+        best = Mathf.Min(best, Enter(o, d, maxDist, new Vector3(-HalfWidth, y0, FromZ - Fascia * 0.5f), new Vector3(HalfWidth, y1, FromZ + Fascia * 0.5f)));
+        best = Mathf.Min(best, Enter(o, d, maxDist, new Vector3(-HalfWidth, y0, ToZ - Fascia * 0.5f), new Vector3(HalfWidth, y1, ToZ + Fascia * 0.5f)));
+        best = Mathf.Min(best, Enter(o, d, maxDist, new Vector3(-HalfWidth, y0, FromZ), new Vector3(-HalfWidth + Fascia, y1, ToZ)));
+        best = Mathf.Min(best, Enter(o, d, maxDist, new Vector3(HalfWidth - Fascia, y0, FromZ), new Vector3(HalfWidth, y1, ToZ)));
+        // The funnel (a box round its round stack: a little cautious, never through it).
+        best = Mathf.Min(best, Enter(o, d, maxDist, new Vector3(-1.3f, 4.3f, 0.3f), new Vector3(1.3f, 14.3f, 2.9f)));
+        return best;
+    }
+
+    /// <summary>Where a ray first comes within Gap of a box (ship-local), or maxDist. From inside it: left alone.</summary>
+    static float Enter(Vector3 o, Vector3 d, float maxDist, Vector3 lo3, Vector3 hi3)
+    {
+        var min = lo3 - Vector3.one * Gap;
+        var max = hi3 + Vector3.one * Gap;
         if (o.x > min.x && o.x < max.x && o.y > min.y && o.y < max.y && o.z > min.z && o.z < max.z) return maxDist;
 
-        // Ray against the block (slab test): where it enters, if it does within maxDist.
+        // Ray against the box (slab test): where it enters, if it does within maxDist.
         float tEnter = 0f, tExit = maxDist;
         for (int axis = 0; axis < 3; axis++)
         {
