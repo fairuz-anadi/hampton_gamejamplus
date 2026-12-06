@@ -79,6 +79,14 @@ public static class MutinyWatch
         return true;
     }
 
+    /// <summary>
+    /// This open order is a player's last chance: they already have Warning strikes, and refusing it or letting it run
+    /// out throws them overboard (an off order is excused, so it never is). MutinyWarning shows its red countdown.
+    /// </summary>
+    public static bool IsLastChance(ActiveOrder o) =>
+        Active && o != null && !o.IsResolved && o.Assignee != null && !o.Assignee.IsBot && o.Data != null && !o.Data.IsOff
+        && !GameManager.Instance.Overboard && Streak(o.Assignee.Seat) >= Warning;
+
     static bool Counts(ActiveOrder o, Choice choice) =>
         Active && o != null && o.Assignee != null && !o.Assignee.IsBot
         && (choice == Choice.Refuse || choice == Choice.Expired) && !Excused(o.Data, choice);
