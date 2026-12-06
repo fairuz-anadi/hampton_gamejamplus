@@ -173,6 +173,96 @@ MonoBehaviour:
   - text: It doesn't matter now.
     clip: {fileID: 8300000, guid: c688b0dfc6cca784cb5f35b2835ae18d, type: 3}
     template: 0
+  - text: That's twice now, {seat}. Twice!
+    clip: {fileID: 8300000, guid: 80b9e7ae25676c248a6daeac0ea39a2b, type: 3}
+    template: 1
+  - text: I'm a patient man. But there's a lot of sea out there, and only one of you.
+    clip: {fileID: 8300000, guid: a3c59c2155b8a4b4ca74b25550a213c1, type: 3}
+    template: 0
+  - text: Two refusals in a row, {seat}. I've written them both down.
+    clip: {fileID: 8300000, guid: 85c73e58f2889f441b6e5fa111d3923f, type: 3}
+    template: 1
+  - text: There's room on the page for one more. There's room in the sea for one more, too.
+    clip: {fileID: 8300000, guid: 15043ac812defb44fa8a6d006f215409, type: 3}
+    template: 0
+  - text: No again, {seat}? Let me be very clear, so even you understand.
+    clip: {fileID: 8300000, guid: 46b7c270de668524b91a20231fbaa71c, type: 3}
+    template: 1
+  - text: One more 'no', and you'll be swimming to the Promised Port.
+    clip: {fileID: 8300000, guid: 7d11cb4a86f140b4e993b4ee8b51870d, type: 3}
+    template: 0
+  - text: Twice, {seat}. That's my limit, give or take one.
+    clip: {fileID: 8300000, guid: b4559072fad2ddc45924ded42b30bc8a, type: 3}
+    template: 1
+  - text: The 'one' is you. Over the rail. Think about it.
+    clip: {fileID: 8300000, guid: 9b21595f4e094994780f98b5ea945497, type: 3}
+    template: 0
+  - text: Again?! {seat}, I have a plank. I have a sea. *hic*
+    clip: {fileID: 8300000, guid: 9aed0ebffbdd799479e2c1cc7ef21172, type: 3}
+    template: 1
+  - text: Say no once more and I'll introduce you to both.
+    clip: {fileID: 8300000, guid: 7773c7c92712be7478a56429558c364a, type: 3}
+    template: 0
+  - text: Two NOs, {seat}. Two! I can count that high. Barely.
+    clip: {fileID: 8300000, guid: d08ed1da71744eb4fb421006fce28fdd, type: 3}
+    template: 1
+  - text: One more and you're going overboard. I mean it. Mostly. *hic*
+    clip: {fileID: 8300000, guid: e6ea8c9c2e7e44e408ac0a28274fef64, type: 3}
+    template: 0
+  - text: TWICE! {seat}, you barnacle! You bilge rat!
+    clip: {fileID: 8300000, guid: 9e2e0105f1b7b2a4b89ad9bb9616208c, type: 3}
+    template: 1
+  - text: One more 'no' and I throw you off this ship myself. With my own hands. *hic*
+    clip: {fileID: 8300000, guid: 4748adb682181fa4fb63019d1c3e3f04, type: 3}
+    template: 0
+  - text: Do you know what we do with crew who say no, {seat}? Neither do I. We've never kept one long enough.
+    clip: {fileID: 8300000, guid: 244bfd105667305429dc3be4c542525d, type: 3}
+    template: 1
+  - text: One more, and we'll find out together.
+    clip: {fileID: 8300000, guid: 2283ec90724611b418f8187e66468e72, type: 3}
+    template: 0
+  - text: Twice, {seat}. I won't ask a third time.
+    clip: {fileID: 8300000, guid: 6c3ac4f573c8c2f4c949866d0ddeb7ee, type: 3}
+    template: 1
+  - text: Too slow again, {seat}. That's two you've let slip.
+    clip: {fileID: 8300000, guid: 46ac909078c50be4d83dcc5f2b5dc59e, type: 3}
+    template: 1
+  - text: Let one more go by, and I'll have you thrown over the side. Politely.
+    clip: {fileID: 8300000, guid: 7e6e930c9e34d0946935a8035a258e8c, type: 3}
+    template: 0
+  - text: Asleep on my ship twice now, {seat}?
+    clip: {fileID: 8300000, guid: 6443659ab91ab5249a7b5abaad85c28a, type: 3}
+    template: 1
+  - text: One more, and I'll wake you up. In the sea.
+    clip: {fileID: 8300000, guid: a302f1007c1b2144e90292415279d714, type: 3}
+    template: 0
+  - text: '{seat}! Twice you''ve stood there doing nothing! *hic*'
+    clip: {fileID: 8300000, guid: 935d77138fac47640ab33e8f58842ff9, type: 3}
+    template: 1
+  - text: Do nothing once more and you'll do it in the water.
+    clip: {fileID: 8300000, guid: d51305de23ec2ea45a52a5b542472a24, type: 3}
+    template: 0
+  - text: I've seen anchors with more get-up-and-go, {seat}! Two orders, gone!
+    clip: {fileID: 8300000, guid: f0ce23e795f753540882e8e8330156d1, type: 3}
+    template: 1
+  - text: One more and you go the way of the anchor. Straight down. *hic*
+    clip: {fileID: 8300000, guid: c429aa3e6bd09524badbd35e2d1968c9, type: 3}
+    template: 0
+  - text: Two orders gone, {seat}. One more and so are you.
+    clip: {fileID: 8300000, guid: 926df314830dda14fad7f59fa8b78fba, type: 3}
+    template: 1
+  - text: I did warn you, {seat}. Over you go.
+    clip: {fileID: 8300000, guid: 128a752d486ec6b4ab9793de0aa08789, type: 3}
+    template: 1
+  - text: Man overboard! ...No? Nobody? Good. Goodbye, {seat}.
+    clip: {fileID: 8300000, guid: df6885e7da4b5e74f9cc721cc67992ff, type: 3}
+    template: 1
+  - text: I did say, {seat}. I did say. Over the side with you.
+    clip: {fileID: 8300000, guid: 1c2e7701eaacd4c4f8f1c4e223e4952e, type: 3}
+    template: 1
+  - text: I did warn you, {seat}.
+    clip: {fileID: 8300000, guid: e1cf8e18f84e72347a8fd42218038317, type: 3}
+    template: 1
   - text: '"{task}." You said it was done, {seat}. It wasn''t.'
     clip: {fileID: 8300000, guid: a9658c5165a83e2439bfc325c2d41b65, type: 3}
     template: 1
