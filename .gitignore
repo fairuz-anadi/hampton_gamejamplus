@@ -49,3 +49,6 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# QA toolkit output (screenshots, manifests, performance logs): never committed
+/QA_Captures/
