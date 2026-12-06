@@ -208,6 +208,9 @@ public static class CaptainScript
         "I did say, {seat}. I did say. Over the side with you.",
     };
 
+    /// <summary>His line at the rail in the Man Overboard film (EndingCinematic.Overboard), spoken just before the shove.</summary>
+    public const string OverboardFilmLine = "I did warn you, {seat}.";
+
     // ---------- He caught a fake (serious at every mood) ----------
 
     /// <summary>The Captain "noticed" a fake. There is no camera in that room.</summary>

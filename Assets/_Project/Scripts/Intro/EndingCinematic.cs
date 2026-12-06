@@ -281,6 +281,8 @@ public class EndingCinematic : MonoBehaviour
     {
         int seat = Mathf.Max(1, RunRecord.OverboardSeat);
         string who = CrewRegistry.SeatName(seat);
+        string warnLine = CaptainScript.OverboardFilmLine.Replace("{seat}", who);
+        bool warnSpoken = false;
         // The same hour as on the ship when it happened; night only if nothing was recorded (a preview or test).
         if (RunRecord.OverboardPhase >= 0f && cycle != null) cycle.SetPhase(RunRecord.OverboardPhase);
         else Phase("Night", 0.35f);
@@ -323,7 +325,8 @@ public class EndingCinematic : MonoBehaviour
                     if (beat == 0 && t > 1.5f) { beat = 1; Play(captain, "Talk"); }
                     // They hear him and turn round (1.4-2.0 s).
                     if (beat < 3) victim.transform.rotation = Quaternion.Slerp(facingOut, facingIn, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.4f, 2.0f, t)));
-                    Line(t > 1.3f && t < 3.2f, $"I did warn you, {who}.");
+                    Line(t > 1.3f && t < 3.2f, warnLine);
+                    if (!warnSpoken && t > 1.3f) { warnSpoken = true; OneShot(CaptainClip(warnLine, CaptainScript.OverboardFilmLine), 1f); }
                     // The shove (3.2 s): he lunges a step; they take it in the chest and stagger back into the rail.
                     if (beat == 1 && t > 3.2f) { beat = 2; Play(captain, "Flinch", 0.08f); }
                     if (beat >= 2) captain.transform.position = Vector3.Lerp(capTo, capTo + Vector3.right * 0.3f, Mathf.InverseLerp(3.2f, 3.45f, t));
@@ -792,6 +795,22 @@ public class EndingCinematic : MonoBehaviour
         s.clip = clip;
         cat.BaseVolume = volume;
         s.Play();
+    }
+
+    /// <summary>The Captain's recording of a line from the voice bank: the one for this exact text (a crew name), else the
+    /// template's "sailor" take. Null when it isn't recorded, so the film just shows the subtitle.</summary>
+    static AudioClip CaptainClip(string text, string template)
+    {
+        var bank = CaptainVoiceBank.Load();
+        if (bank == null) return null;
+        AudioClip fallback = null;
+        foreach (var e in bank.entries)
+        {
+            if (e == null || e.clip == null) continue;
+            if (!e.template && e.text == text) return e.clip;
+            if (e.template && e.text == template) fallback = e.clip;
+        }
+        return fallback;
     }
 
     void OneShot(AudioClip clip, float volume)

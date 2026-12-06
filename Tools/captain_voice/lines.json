@@ -1809,6 +1809,46 @@
             "source": "LastWord"
         },
         {
+            "id": "cap_d35eba8a",
+            "key": "I did warn you, Arthur.",
+            "speak": "I did warn you, Arthur.",
+            "mood": 1,
+            "variant": "Arthur",
+            "source": "OverboardFilmLine"
+        },
+        {
+            "id": "cap_fd298512",
+            "key": "I did warn you, Ezra.",
+            "speak": "I did warn you, Ezra.",
+            "mood": 1,
+            "variant": "Ezra",
+            "source": "OverboardFilmLine"
+        },
+        {
+            "id": "cap_d48b8158",
+            "key": "I did warn you, Mabel.",
+            "speak": "I did warn you, Mabel.",
+            "mood": 1,
+            "variant": "Mabel",
+            "source": "OverboardFilmLine"
+        },
+        {
+            "id": "cap_325f6522",
+            "key": "I did warn you, Jonah.",
+            "speak": "I did warn you, Jonah.",
+            "mood": 1,
+            "variant": "Jonah",
+            "source": "OverboardFilmLine"
+        },
+        {
+            "id": "cap_2c77d2d1",
+            "key": "I did warn you, {seat}.",
+            "speak": "I did warn you, sailor.",
+            "mood": 1,
+            "variant": "*",
+            "source": "OverboardFilmLine"
+        },
+        {
             "id": "cap_f463e733",
             "key": "\"{task}.\" You said it was done, Arthur. It wasn't.",
             "speak": "\"{task}.\" You said it was done, Arthur. It wasn't.",
