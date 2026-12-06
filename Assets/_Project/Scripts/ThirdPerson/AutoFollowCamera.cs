@@ -198,9 +198,15 @@ public class AutoFollowCamera : MonoBehaviour
         // Up close (pushed in by a wall) blend towards looking straight at the character so it stays in frame.
         var framed = Quaternion.Euler(Mathf.Clamp(pitch + lift + tilt, -10f, 72f), yaw, 0f);
         Vector3 toFocus = focus - camPos;
+        // Closer still, with the character hidden, go back to the framed view: looking at the focus from right behind it
+        // only shows the floor at its feet.
+        float framedWeight = Mathf.Clamp01(arm / fullArm);
+        if (hideCharacterBelow > 0f && arm < hideCharacterBelow) framedWeight = Mathf.Lerp(1f, framedWeight, arm / hideCharacterBelow);
         var rot = toFocus.sqrMagnitude > 1e-4f
-            ? Quaternion.Slerp(Quaternion.LookRotation(toFocus, Vector3.up), framed, Mathf.Clamp01(arm / fullArm))
+            ? Quaternion.Slerp(Quaternion.LookRotation(toFocus, Vector3.up), framed, framedWeight)
             : framed;
+        float hideAt = hideCharacterBelow + (ownHidden ? 0.1f : 0f); // a little slack so it never flickers at the edge
+        HideCharacter(hideCharacterBelow > 0f && arm < hideAt && talkBlend < 0.01f);
 
         // Talking to the Captain: ease round to a side-on two-shot so both faces show (playtest: "I can't see any of
         // their faces", the camera sat behind the player, who hid him).
@@ -219,6 +225,49 @@ public class AutoFollowCamera : MonoBehaviour
     }
 
     float talkBlend, talkBlendVelocity;
+
+    // ---------- Your own character, hidden while the lens is right up against it ----------
+    Renderer[] ownRenderers;
+    UnityEngine.Rendering.ShadowCastingMode[] ownShadowModes;
+    Transform ownFor;
+    bool ownHidden;
+
+    /// <summary>True while the camera is so close (backed into a wall) that the character is hidden, shadow kept.</summary>
+    public bool CharacterHidden => ownHidden;
+
+    void HideCharacter(bool hide)
+    {
+        if (hide == ownHidden && (!hide || ownFor == target)) return;
+        if (ownHidden) ShowCharacterAgain(); // also when the target changed while hidden
+        if (!hide || target == null) return;
+        // Gathered fresh each time it hides: the crew model is swapped in after the camera starts.
+        ownFor = target;
+        ownRenderers = target.GetComponentsInChildren<Renderer>(true);
+        ownShadowModes = new UnityEngine.Rendering.ShadowCastingMode[ownRenderers.Length];
+        for (int i = 0; i < ownRenderers.Length; i++)
+        {
+            var r = ownRenderers[i];
+            ownShadowModes[i] = r.shadowCastingMode;
+            // Shadow-only: it vanishes from view but still shades the floor. What casts no shadow just goes.
+            if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off) r.forceRenderingOff = true;
+            else r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+        }
+        ownHidden = true;
+    }
+
+    void ShowCharacterAgain()
+    {
+        for (int i = 0; ownRenderers != null && i < ownRenderers.Length; i++)
+        {
+            var r = ownRenderers[i];
+            if (r == null) continue;
+            r.shadowCastingMode = ownShadowModes[i];
+            r.forceRenderingOff = false;
+        }
+        ownHidden = false;
+    }
+
+    void OnDisable() => HideCharacter(false);
     int talkSide; // which side of the pair the two-shot sits, picked once per conversation
     Vector3 talkLook;
 
