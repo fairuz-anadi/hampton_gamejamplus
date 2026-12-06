@@ -494,14 +494,18 @@ public class AudioManager : MonoBehaviour
         }
     }
 
-    /// <summary>A clock tick for each of the last five seconds of a player's order.</summary>
+    /// <summary>
+    /// A clock tick for each of the last five seconds of a player's order. Not for a last-chance order: MutinyWarning
+    /// ticks the whole of that one itself, with its red countdown.
+    /// </summary>
     void Timers()
     {
         var director = OrderDirector.Instance;
         int second = -1;
         if (director != null)
             foreach (var o in director.Active)
-                if (!o.IsResolved && o.Assignee != null && !o.Assignee.IsBot && o.TimeLeft > 0f && o.TimeLeft <= 5f)
+                if (!o.IsResolved && o.Assignee != null && !o.Assignee.IsBot && o.TimeLeft > 0f && o.TimeLeft <= 5f
+                    && !MutinyWatch.IsLastChance(o))
                     second = Mathf.Max(second, Mathf.CeilToInt(o.TimeLeft));
         if (second > 0 && second != lastTickSecond) PlayUi(bank.tick, 0.6f, second <= 2 ? 1.15f : 1f);
         lastTickSecond = second;
