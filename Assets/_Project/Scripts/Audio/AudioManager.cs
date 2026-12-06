@@ -604,6 +604,7 @@ public class AudioManager : MonoBehaviour
 
     /// <summary>A UI sting (e.g. UiStingers.Bad) at the Effects volume. For UI that isn't wired to an event here.</summary>
     public void PlayStinger(AudioClip clip, float volume) => PlayUi(clip, volume);
+    public void PlayStinger(AudioClip clip, float volume, float pitch) => PlayUi(clip, volume, pitch);
 
     void PlayUi(AudioClip clip, float volume, float pitch = 1f)
     {
