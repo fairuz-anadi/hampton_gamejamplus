@@ -9,6 +9,10 @@ using UnityEngine.UI;
 ///     pips, one red per reasonable order refused or let run out in a row. Gone again once they report one done.
 ///   - On the second strike (MutinyWatch.Warning) a big red LAST WARNING banner: one more no and he throws you
 ///     overboard, and how to calm him. With a sting, on top of the Captain's spoken warning.
+///   - While a last-chance order is open (MutinyWatch.IsLastChance: two strikes, a normal order), a red countdown under
+///     the order card: a ring that drains with the order's timer, the seconds left, and what happens at zero. A clock
+///     ticks the whole time, tick-tock, louder over the last ten seconds and twice as fast over the last five, and the
+///     ring jumps on every tick. (Playtest idea: a player can forget they've been saying no; make it impossible to miss.)
 /// Reads MutinyWatch, never changes it. Spawns itself in gameplay scenes, built in code.
 /// (Incubation playtest: "make the warning clearer before he throws you".) Owner: Anadi.
 /// </summary>
@@ -38,6 +42,15 @@ public class MutinyWarning : MonoBehaviour
     CanvasGroup bannerGroup;
     Text bannerTitle, bannerLine;
     float bannerAt = -100f;
+
+    // The last-chance countdown.
+    RectTransform countdown, ringRect;
+    CanvasGroup countdownGroup;
+    Image ringFill, countdownEdge;
+    Text countdownTitle, countdownNumber, countdownLine;
+    int lastTickStep = -1;
+    bool tock;
+    float tickPulse;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()
@@ -70,6 +83,7 @@ public class MutinyWarning : MonoBehaviour
         root = (RectTransform)transform;
         BuildStrip();
         BuildBanner();
+        BuildCountdown();
     }
 
     void OnEnable() => GameEvents.OrderResolved += OnResolved;
@@ -228,6 +242,123 @@ public class MutinyWarning : MonoBehaviour
         bannerGroup.alpha = Mathf.MoveTowards(bannerGroup.alpha, up ? 1f : 0f, dt * (up ? 8f : 2.5f));
         banner.localScale = Vector3.one * Mathf.Lerp(banner.localScale.x, 1f, 1f - Mathf.Exp(-dt * 10f));
         if (up) bannerTitle.color = Color.Lerp(Red, new Color(1f, 0.55f, 0.45f), 0.5f + 0.5f * Mathf.Sin(age * 7f));
+
+        UpdateCountdown(over || up, now, dt);
+    }
+
+    // ---------- Last-chance countdown ----------
+
+    void BuildCountdown()
+    {
+        const float w = 680f, h = 136f;
+        countdown = new GameObject("LastChance", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+        countdown.SetParent(root, false);
+        // Top centre, just under the order card: where the player is already looking for what they've been told to do.
+        countdown.anchorMin = countdown.anchorMax = new Vector2(0.5f, 1f);
+        countdown.pivot = new Vector2(0.5f, 1f);
+        countdown.anchoredPosition = new Vector2(0f, -200f);
+        countdown.sizeDelta = new Vector2(w, h);
+        countdownGroup = countdown.GetComponent<CanvasGroup>();
+        countdownGroup.alpha = 0f;
+        countdownGroup.blocksRaycasts = false;
+
+        var shadow = UiShapes.Panel(countdown, "Shadow", new Color(0f, 0f, 0f, 0.55f), true);
+        shadow.rectTransform.sizeDelta = countdown.sizeDelta + new Vector2(40f, 40f);
+        shadow.rectTransform.anchoredPosition = new Vector2(0f, -5f);
+        countdownEdge = UiShapes.Panel(countdown, "Edge", Red);
+        countdownEdge.rectTransform.sizeDelta = countdown.sizeDelta + new Vector2(6f, 6f);
+        UiShapes.Panel(countdown, "Back", Navy).rectTransform.sizeDelta = countdown.sizeDelta;
+
+        // The ring: a dim red track, the red that drains with the timer, navy in the middle with the seconds.
+        ringRect = new GameObject("Ring", typeof(RectTransform)).GetComponent<RectTransform>();
+        ringRect.SetParent(countdown, false);
+        ringRect.anchoredPosition = new Vector2(-w * 0.5f + 76f, 0f);
+        ringRect.sizeDelta = new Vector2(108f, 108f);
+        Disc(ringRect, "Track", 108f, new Color(Red.r, Red.g, Red.b, 0.22f));
+        ringFill = Disc(ringRect, "Fill", 108f, Red);
+        ringFill.type = Image.Type.Filled;
+        ringFill.fillMethod = Image.FillMethod.Radial360;
+        ringFill.fillOrigin = (int)Image.Origin360.Top;
+        ringFill.fillClockwise = false;
+        Disc(ringRect, "Hole", 84f, Navy);
+        countdownNumber = Label(ringRect, titleFont, 46, Cream, TextAnchor.MiddleCenter);
+        countdownNumber.rectTransform.sizeDelta = new Vector2(100f, 60f);
+
+        float textX = -w * 0.5f + 146f, textW = w - 170f;
+        countdownTitle = Label(countdown, titleFont, 38, Red, TextAnchor.MiddleLeft);
+        countdownTitle.rectTransform.pivot = new Vector2(0f, 0.5f);
+        countdownTitle.rectTransform.anchoredPosition = new Vector2(textX, 30f);
+        countdownTitle.rectTransform.sizeDelta = new Vector2(textW, 48f);
+        countdownLine = Label(countdown, bodyFont, 24, Cream, TextAnchor.UpperLeft);
+        countdownLine.horizontalOverflow = HorizontalWrapMode.Wrap;
+        countdownLine.rectTransform.pivot = new Vector2(0f, 1f);
+        countdownLine.rectTransform.anchoredPosition = new Vector2(textX, 4f);
+        countdownLine.rectTransform.sizeDelta = new Vector2(textW, 60f);
+    }
+
+    static Image Disc(RectTransform parent, string name, float size, Color c)
+    {
+        var img = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        img.transform.SetParent(parent, false);
+        img.sprite = UiShapes.Circle;
+        img.color = c;
+        img.raycastTarget = false;
+        img.rectTransform.sizeDelta = new Vector2(size, size);
+        return img;
+    }
+
+    /// <summary>The most urgent last-chance order on board (least time left), or null.</summary>
+    static ActiveOrder LastChanceOrder()
+    {
+        var director = OrderDirector.Instance;
+        if (director == null) return null;
+        ActiveOrder best = null;
+        foreach (var o in director.Active)
+            if (MutinyWatch.IsLastChance(o) && (best == null || o.TimeLeft < best.TimeLeft)) best = o;
+        return best;
+    }
+
+    void UpdateCountdown(bool hidden, float now, float dt)
+    {
+        var o = hidden ? null : LastChanceOrder();
+        countdownGroup.alpha = Mathf.MoveTowards(countdownGroup.alpha, o != null ? 1f : 0f, dt * (o != null ? 6f : 3f));
+        tickPulse = Mathf.MoveTowards(tickPulse, 0f, dt * 4f);
+        if (o == null) { lastTickStep = -1; return; }
+
+        bool timed = o.Data.timer > 0f;
+        float left = Mathf.Max(0f, o.TimeLeft);
+        string who = Humans() > 1 ? HudText.Seat(o.Assignee.Seat).ToUpperInvariant() + "  ·  " : "";
+        countdownTitle.text = who + "LAST CHANCE";
+        countdownLine.text = timed
+            ? "Refuse this one or let it run out, and you go overboard. Report it done to calm him."
+            : "Refuse this one and you go overboard. Report it done to calm him.";
+        ringFill.fillAmount = timed ? left / o.Data.timer : 1f;
+        countdownNumber.text = timed ? Mathf.CeilToInt(left).ToString() : "!";
+
+        // Tick-tock: once a second, twice a second over the last five. The clock only runs while the order's timer
+        // does (a choice card or the pause menu stops both).
+        if (timed && left > 0f)
+        {
+            bool fast = left <= 5f;
+            int stepNow = fast ? 1000 + Mathf.CeilToInt(left * 2f) : Mathf.CeilToInt(left);
+            if (lastTickStep >= 0 && stepNow != lastTickStep)
+            {
+                var bank = AudioBank.Load();
+                float vol = Mathf.Lerp(0.85f, 0.4f, Mathf.InverseLerp(3f, 12f, left));
+                if (bank != null && bank.tick != null)
+                    AudioManager.Instance?.PlayStinger(bank.tick, vol, (tock ? 0.8f : 1f) * (fast ? 1.15f : 1f));
+                tock = !tock;
+                tickPulse = 1f;
+            }
+            lastTickStep = stepNow;
+        }
+
+        // The ring jumps on each tick; under five seconds the panel's edge flashes and the number goes red.
+        float urgency = timed ? Mathf.InverseLerp(10f, 0f, left) : 0f;
+        ringRect.localScale = Vector3.one * (1f + (0.08f + 0.1f * urgency) * tickPulse);
+        countdownEdge.color = Color.Lerp(Red, new Color(1f, 0.6f, 0.5f), urgency * tickPulse);
+        countdownNumber.color = Color.Lerp(Cream, new Color(1f, 0.45f, 0.38f), urgency);
+        countdownTitle.color = Color.Lerp(Red, new Color(1f, 0.55f, 0.45f), 0.5f + 0.5f * Mathf.Sin(now * 5f));
     }
 
     // ---------- Helpers ----------
