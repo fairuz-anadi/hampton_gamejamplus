@@ -788,6 +788,10 @@ public static class ShipDeckBuilder
     // The cabin floor sits a little above the deck's 2.8 m walls, higher than the follow camera rides, so looking
     // down the ship you see a ceiling ahead, not a strip of cabin floor with beds on it.
     const float CabinFloorY = 3.6f, CabinStep = 2.9f, UpperHalfW = 6.6f, DeckWallTop = 2.8f;
+    // Small offsets so no two faces lie on the same plane (they flicker: see OverlapScan and OverlapFix).
+    public const float CabinFloorHalfW = UpperHalfW - 0.01f;  // cabin floor edge 1 cm inside the fascia and outer wall
+    public const float WindowFrameX = UpperHalfW - 0.005f;    // frame face at 6.615: wall 6.60, glass 6.63
+    public const float GableRimOut = 0.075f;                  // rim face at 0.105: gable face 0.09, glass 0.13
     /// <summary>Two cabin floors, then the open top deck: four floors with the one you play on.</summary>
     const int CabinFloors = 2;
     const float TopDeckY = CabinFloorY + CabinFloors * CabinStep;
@@ -844,7 +848,9 @@ public static class ShipDeckBuilder
     {
         const float port = -1f, stbd = 1f, h = 2.7f;
         float len = z1 - z0, zm = (z0 + z1) * 0.5f, wallY = floorY + 0.1f + h * 0.5f;
-        Prim(PrimitiveType.Cube, "Floor", c, new Vector3(0f, floorY, zm), Vector3.zero, new Vector3(UpperHalfW * 2f, 0.2f, len), darkWood, false);
+        // 1 cm in from each side: its edge sits just inside the fascia and outer wall instead of on their outside face,
+        // which flickered as a dashed line along the hull (OverlapScan).
+        Prim(PrimitiveType.Cube, "Floor", c, new Vector3(0f, floorY, zm), Vector3.zero, new Vector3(CabinFloorHalfW * 2f, 0.2f, len), darkWood, false);
         float fasciaH = floorY - belowTop, fasciaY = belowTop + fasciaH * 0.5f;
         foreach (float side in new[] { port, stbd })
         {
@@ -859,7 +865,8 @@ public static class ShipDeckBuilder
                 Prim(PrimitiveType.Cube, "CorridorWall", c, new Vector3(side * 1.05f, wallY, cz + 1.6f), Vector3.zero, new Vector3(0.12f, h, 3.2f), cream, false);
                 Prim(PrimitiveType.Cube, "Partition", c, new Vector3(side * 3.8f, wallY, cz + 0.05f), Vector3.zero, new Vector3(5.3f, h, 0.12f), cream, false);
                 Prim(PrimitiveType.Cube, "Window", c, new Vector3(side * (UpperHalfW + 0.01f), wallY + 0.2f, cz + 2f), Vector3.zero, new Vector3(0.04f, 0.7f, 0.9f), portholeGlow, false);
-                Prim(PrimitiveType.Cube, "WindowFrame", c, new Vector3(side * (UpperHalfW - 0.02f), wallY + 0.2f, cz + 2f), Vector3.zero, new Vector3(0.04f, 0.86f, 1.06f), cream, false);
+                // Stands 1.5 cm proud of the wall, behind the glass: flush with the wall it flickered in and out.
+                Prim(PrimitiveType.Cube, "WindowFrame", c, new Vector3(side * WindowFrameX, wallY + 0.2f, cz + 2f), Vector3.zero, new Vector3(0.04f, 0.86f, 1.06f), cream, false);
                 float face = side < 0f ? 90f : -90f;
                 Kit(c, "Furniture", (k + (side > 0f ? 1 : 0)) % 2 == 0 ? "bed_single_A" : "bed_single_B", new Vector3(side * 4.6f, floorY + 0.1f, cz + 1.2f), face, null, false);
                 Kit(c, "Furniture", "cabinet_small_decorated", new Vector3(side * 5.2f, floorY + 0.1f, cz + 3.3f), face, null, false);
@@ -1013,7 +1020,8 @@ public static class ShipDeckBuilder
             g.isStatic = true;
             float o = z == z0 ? -0.1f : 0.1f;
             Prim(PrimitiveType.Cylinder, "GableWindow", roof, new Vector3(0f, eave + rise * 0.4f, z + o), new Vector3(90f, 0f, 0f), new Vector3(0.5f, 0.03f, 0.5f), portholeGlow, false);
-            Prim(PrimitiveType.Cylinder, "GableWindowRim", roof, new Vector3(0f, eave + rise * 0.4f, z + o * 0.6f), new Vector3(90f, 0f, 0f), new Vector3(0.62f, 0.03f, 0.62f), brass, false);
+            // 1.5 cm proud of the gable's face (flush, it flickered), still behind the glass.
+            Prim(PrimitiveType.Cylinder, "GableWindowRim", roof, new Vector3(0f, eave + rise * 0.4f, z + Mathf.Sign(o) * GableRimOut), new Vector3(90f, 0f, 0f), new Vector3(0.62f, 0.03f, 0.62f), brass, false);
         }
         return roof;
     }
