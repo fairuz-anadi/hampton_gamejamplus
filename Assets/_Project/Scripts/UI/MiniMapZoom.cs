@@ -27,6 +27,13 @@ public class MiniMapZoom : MonoBehaviour
     float smallRadius = -1f, t; // t: 0 small, 1 big
     bool big;
     Text hint;
+    Canvas layer;
+
+    // The HUD canvas the minimap lives on draws under everything (10), so the mission box, task arrows, crew bubbles
+    // and the patience strip covered it, the open map worst of all (playtest: "the minimap gets hid behind something").
+    // Its own sorting puts it over those: the corner map at 35 (over the mission box and arrows at 30, under the
+    // crew's bubbles), the open map at 128 (over the meters card and the patience strip, under the part cards).
+    const int SmallOrder = 35, BigOrder = 128;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()
@@ -51,7 +58,7 @@ public class MiniMapZoom : MonoBehaviour
         if (GameManager.Instance != null && GameManager.Instance.Overboard) { if (rect.gameObject.activeSelf) rect.gameObject.SetActive(false); return; }
 
         bool paused = PauseMenu.Instance != null && PauseMenu.Instance.IsPaused;
-        bool blocked = paused || ChartView.IsOpen || ClueCloseUp.IsOpen || CaptainTalk.IsOpen;
+        bool blocked = paused || ChartView.IsOpen || ClueCloseUp.IsOpen || CaptainTalk.IsOpen || ChoiceFeedback.IsShowing || CodeLock.IsOpen;
         var kb = Keyboard.current;
         bool toggle = kb != null && kb.mKey.wasPressedThisFrame;
         foreach (var pad in Gamepad.all) toggle |= pad.dpad.down.wasPressedThisFrame;
@@ -70,6 +77,7 @@ public class MiniMapZoom : MonoBehaviour
         rect.localScale = Vector3.one * Mathf.Lerp(smallScale, bigScale, e);
         if (RadiusField != null && smallRadius > 0f) RadiusField.SetValue(map, Mathf.Lerp(smallRadius, bigViewRadius, e));
         if (big || t > 0f) rect.SetAsLastSibling(); // over the order cards while it's open
+        if (layer != null) layer.sortingOrder = big || t > 0f ? BigOrder : SmallOrder;
 
         if (hint != null)
         {
@@ -85,6 +93,10 @@ public class MiniMapZoom : MonoBehaviour
         rect = r;
         homePos = rect.anchoredPosition;
         if (RadiusField != null) smallRadius = (float)RadiusField.GetValue(map);
+        layer = rect.GetComponent<Canvas>();
+        if (layer == null) layer = rect.gameObject.AddComponent<Canvas>();
+        layer.overrideSorting = true;
+        layer.sortingOrder = SmallOrder;
 
         var theme = UiTheme.Load();
         hint = new GameObject("MapHint", typeof(RectTransform), typeof(Text)).GetComponent<Text>();

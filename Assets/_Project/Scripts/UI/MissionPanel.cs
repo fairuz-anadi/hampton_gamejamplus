@@ -13,6 +13,8 @@ using UnityEngine.UI;
 public class MissionPanel : MonoBehaviour
 {
     const float Width = 600f, Pad = 24f;
+    // Drawn at 60% (playtest: "the main screen becomes so short, the mission box should be smaller").
+    const float Scale = 0.6f;
     // A white card with dark ink (playtest: "white bg").
     static readonly Color Paper = new Color(0.99f, 0.98f, 0.96f, 0.97f);
     static readonly Color Ink = new Color(0.1f, 0.12f, 0.18f);
@@ -112,9 +114,9 @@ public class MissionPanel : MonoBehaviour
             else if (job != null) RefreshJob(v, job);
             // Top centre, clear of the minimap and the readout (playtest: at the right it was cut off and hard to see);
             // stacked downwards when two or three people share the screen.
-            float y = -18f - (n - 1) * (v.root.sizeDelta.y + 12f);
+            float y = -10f - (n - 1) * (v.root.sizeDelta.y * Scale + 8f);
             float slide = 1f - Mathf.Clamp01((Time.unscaledTime - v.shownAt) / 0.3f);
-            v.root.anchoredPosition = new Vector2(0f, y + slide * slide * 120f);
+            v.root.anchoredPosition = new Vector2(0f, y + slide * slide * 80f);
         }
         for (int i = n; i < views.Count; i++) views[i].group.alpha = 0f;
     }
@@ -199,14 +201,20 @@ public class MissionPanel : MonoBehaviour
         var d = o.Data;
         string line = string.IsNullOrEmpty(d.resultsLine) ? HudText.Where(d) : d.resultsLine;
         v.title.text = line.Length > 0 ? char.ToUpperInvariant(line[0]) + line.Substring(1) : line;
+        v.title.color = Dim;
         bool off = d.kind != OrderKind.Normal;
         v.offBadge.gameObject.SetActive(off);
         v.edge.color = off ? Red : Brass;
         v.refuse.text = $"{Key(HudText.Key.Refuse, o.Assignee as Component)}  Refuse";
     }
 
+    // The first side job of a run explains itself for a few seconds (playtest: "what's this for?").
+    float jobHintUntil = -1f;
+    bool jobHintShown;
+
     void LayoutJob(View v, SideJobs.Job job)
     {
+        if (!jobHintShown) { jobHintShown = true; jobHintUntil = Time.unscaledTime + 9f; }
         v.title.text = "Side job  ·  " + job.Title;
         v.offBadge.gameObject.SetActive(false);
         v.edge.color = Green;
@@ -219,6 +227,9 @@ public class MissionPanel : MonoBehaviour
     void RefreshJob(View v, SideJobs.Job job)
     {
         int cur = Mathf.Clamp(job.Step(), 0, 2);
+        bool hint = Time.unscaledTime < jobHintUntil;
+        v.title.text = hint ? "Optional puzzle  ·  solve it for a story clue" : "Side job  ·  " + job.Title;
+        v.title.color = hint ? Green : Dim;
         v.step.text = job.StepText;
         v.step.color = Ink;
         for (int i = 0; i < v.pips.Count; i++)
@@ -235,6 +246,7 @@ public class MissionPanel : MonoBehaviour
         v.root.SetParent(canvas.transform, false);
         v.root.anchorMin = v.root.anchorMax = v.root.pivot = new Vector2(0.5f, 1f);
         v.root.sizeDelta = new Vector2(Width, h);
+        v.root.localScale = Vector3.one * Scale;
         v.group = v.root.GetComponent<CanvasGroup>();
         v.group.alpha = 0f;
         v.group.blocksRaycasts = false;

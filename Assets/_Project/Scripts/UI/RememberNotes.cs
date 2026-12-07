@@ -67,6 +67,8 @@ public class RememberNotes : MonoBehaviour
 
     void OnAnswer(ChoiceEntry e)
     {
+        // The big meters card already says it, louder; only the small notes after it get a line here (Anadi).
+        if (ChoiceFeedback.IsShowing) return;
         var lines = new List<(int size, string text, bool up)>();
         void Consider(int d, string up, string down) { if (Mathf.Abs(d) >= rememberAt) lines.Add((Mathf.Abs(d), d > 0 ? up : down, d > 0)); }
         Consider(e.delta.crewTrust, "The crew will remember that.", "The crew won't forget that.");
