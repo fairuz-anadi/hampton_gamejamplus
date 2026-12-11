@@ -29,7 +29,10 @@ public class BotMover : MonoBehaviour
     float stuckFor;
 
     public bool HasTarget => hasTarget;
-    public bool HasArrived => !hasTarget || FlatDistance(transform.position, target) <= stopWithin;
+    const float SameDeckHeight = 1.35f; // Capsule fallbacks carry a one-metre agent offset.
+
+    public bool HasArrived => !hasTarget || (FlatDistance(transform.position, target) <= stopWithin
+        && (RecordsDeck.Instance == null || Mathf.Abs(transform.position.y - target.y) <= SameDeckHeight));
     public Vector3 Target => target;
 
     void Awake()
@@ -70,7 +73,7 @@ public class BotMover : MonoBehaviour
     public void GoTo(Vector3 pos, float within = 0.4f)
     {
         within = Mathf.Max(0.1f, within);
-        if (hasTarget && FlatDistance(pos, target) < 0.05f && Mathf.Approximately(within, stopWithin)) return;
+        if (hasTarget && (pos - target).sqrMagnitude < 0.0025f && Mathf.Approximately(within, stopWithin)) return;
 
         target = pos;
         stopWithin = within;
@@ -133,7 +136,7 @@ public class BotMover : MonoBehaviour
         // Stuck check: sample every half second.
         if (Time.time >= sampleAt)
         {
-            if (FlatDistance(transform.position, lastSample) < 0.15f) stuckFor += 0.5f;
+            if ((transform.position - lastSample).sqrMagnitude < 0.0225f) stuckFor += 0.5f;
             else stuckFor = 0f;
             lastSample = transform.position;
             sampleAt = Time.time + 0.5f;
@@ -153,6 +156,13 @@ public class BotMover : MonoBehaviour
     void Unstick()
     {
         stuckFor = 0f;
+        // Repath between decks. A sideways warp here can jump past the stair entrance.
+        if (RecordsDeck.Instance != null && (Mathf.Abs(target.y - transform.position.y) > SameDeckHeight
+            || RecordsDeck.Instance.Upstairs(transform.position) || RecordsDeck.Instance.AtUpperStairs(transform.position)))
+        {
+            agent.SetDestination(target);
+            return;
+        }
         var dir = target - transform.position;
         dir.y = 0f;
         var nudge = transform.position + Vector3.ClampMagnitude(dir, warpStep);

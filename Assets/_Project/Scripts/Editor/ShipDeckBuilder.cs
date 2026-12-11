@@ -19,7 +19,7 @@ using UnityEngine;
 ///   Bow      z 32-36   open deck with railings
 /// Markers teammates use: Station_*, WorkSpot_A/B, StatusLight, Spawn_1-4, PickUp_IceWarning, DropPoint_Bridge, Speaker_*.
 /// </summary>
-public static class ShipDeckBuilder
+public static partial class ShipDeckBuilder
 {
     public const string PrefabPath = "Assets/_Project/Prefabs/Environment/ShipDeck.prefab";
     public const string ScenePath = "Assets/_Project/Scenes/Sandbox/Samprity_Art.unity";
@@ -95,6 +95,7 @@ public static class ShipDeckBuilder
         BuildCraft(propT);
         BuildExterior(hullT);
         BuildUpperDecks(Group(t, "UpperDecks"));
+        BuildRecordsDeck(t);
         var fxT = Group(t, "Atmosphere");
         BuildAtmosphere(fxT);
 
@@ -805,7 +806,7 @@ public static class ShipDeckBuilder
     /// Two floors stacked on the deck you play on, like a real liner. Floor 2: passenger cabins down both sides of a
     /// corridor, each with a bed, cabinet, rug and a lit window. Floor 3, the open top deck: railings, lifeboats on
     /// davits, a second funnel, ventilator cowls, deck chairs, a skylight over the saloon and a deckhouse with the
-    /// pitched shingle roof. Nobody walks up there (no colliders, so the NavMesh ignores it). Built in 8 m bays, each
+    /// pitched shingle roof. The Purser's office conversion adds colliders to a single cabin bay. Built in 8 m bays, each
     /// with a RoofFade, so the floors over you cut away: the cabins over you go shadow-only (your deck stays shaded),
     /// and the top deck opens a bay further, so you look down into the cabins next to you.
     /// </summary>

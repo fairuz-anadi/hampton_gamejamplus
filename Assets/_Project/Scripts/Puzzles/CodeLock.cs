@@ -17,18 +17,23 @@ public class CodeLock : MonoBehaviour
     static readonly Color Red = new Color(0.86f, 0.3f, 0.26f);
 
     public static bool IsOpen => instance != null && instance.open;
+    public static bool TakesFocus => IsOpen && instance.focusHud;
+    public static bool IsOpenFor(Component viewer) => IsOpen && (instance.focusHud || instance.who == viewer);
 
     static CodeLock instance;
     static readonly Key[] TopRow = { Key.Digit0, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
     static readonly Key[] Numpad = { Key.Numpad0, Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad4, Key.Numpad5, Key.Numpad6, Key.Numpad7, Key.Numpad8, Key.Numpad9 };
 
     bool open;
-    string answer, title;
+    bool focusHud;
+    string title;
     int[] digits;
     int sel;
     Transform at;
     Component who;
     System.Action onSolved;
+    System.Func<string, bool> submit;
+    System.Func<bool> ownerCanReach;
     float shake, solvedAt = -1f, openedAt;
     bool wasHeld;
 
@@ -38,22 +43,38 @@ public class CodeLock : MonoBehaviour
     Text[] dialText;
     Image[] dialBack;
 
-    /// <summary>Opens the lock for player who at the prop where (closes if they walk off).</summary>
+    /// <summary>Opens a self-contained lock for its current player.</summary>
     public static void Open(string title, string code, Transform where, Component who, System.Action solved)
+        => Open(title, code.Length, where, who, tried => tried == code, solved);
+
+    /// <summary>Submit records the outcome immediately. Solved handles presentation after the dial feedback.</summary>
+    public static void Open(string title, int count, Transform where, Component who, System.Func<string, bool> submit,
+        System.Action solved, System.Func<bool> ownerCanReach = null, bool focusHud = true, string crewNotes = null)
     {
+        if (IsOpen) return;
         if (instance == null) instance = new GameObject("[CodeLock]").AddComponent<CodeLock>();
-        instance.Show(title, code, where, who, solved);
+        instance.focusHud = focusHud;
+        instance.Show(title, count, where, who, submit, solved, ownerCanReach, crewNotes);
     }
 
     public static void Close() { if (instance != null) instance.open = false; }
 
-    void Show(string t, string code, Transform where, Component player, System.Action solved)
+    void OnDestroy() { if (instance == this) instance = null; }
+
+    void Show(string t, int count, Transform where, Component player, System.Func<string, bool> tryPassword,
+        System.Action solved, System.Func<bool> canReach, string crewNotes)
     {
-        if (root == null) Build(code.Length);
-        if (dialText.Length != code.Length) { Destroy(root.parent.gameObject); root = null; Build(code.Length); }
-        title = t; answer = code; at = where; who = player; onSolved = solved;
-        digits = new int[code.Length];
+        if (root == null) Build(count);
+        if (dialText.Length != count) { Destroy(root.parent.gameObject); root = null; Build(count); }
+        title = t;
+        at = where;
+        who = player;
+        submit = tryPassword;
+        onSolved = solved;
+        ownerCanReach = canReach;
+        digits = new int[count];
         sel = 0;
+        shake = 0f;
         solvedAt = -1f;
         open = true;
         openedAt = Time.unscaledTime;
@@ -62,6 +83,7 @@ public class CodeLock : MonoBehaviour
         feedText.text = "";
         bool pad = who != null && who.TryGetComponent(out PlayerInput input) && input.currentControlScheme == "Gamepad";
         hintText.text = pad ? "D-pad to set the dials  ·  A to try" : "Type the code  ·  Enter to try  ·  walk away to close";
+        if (!string.IsNullOrEmpty(crewNotes)) hintText.text += "\n" + crewNotes;
     }
 
     void Update()
@@ -71,7 +93,8 @@ public class CodeLock : MonoBehaviour
         group.alpha = Mathf.MoveTowards(group.alpha, open ? 1f : 0f, dt * 7f);
         if (!open) return;
 
-        if (who == null || at == null || Flat(who.transform.position - at.position) > 2.4f
+        if (who == null || at == null || (who.TryGetComponent<ICrewActor>(out var actor) && actor.IsLockedOut)
+            || (ownerCanReach != null ? !ownerCanReach() : Flat(who.transform.position - at.position) > 2.4f)
             || (PauseMenu.Instance != null && PauseMenu.Instance.IsPaused)) { open = false; return; }
 
         if (solvedAt > 0f)
@@ -81,7 +104,19 @@ public class CodeLock : MonoBehaviour
             return;
         }
 
-        var kb = Keyboard.current;
+        Keyboard kb = null;
+        Gamepad pad = null;
+        if (who.TryGetComponent(out PlayerInput input))
+        {
+            foreach (var device in input.devices)
+            {
+                if (device is Keyboard pairedKeyboard) kb = pairedKeyboard;
+                if (device is Gamepad pairedPad) pad = pairedPad;
+            }
+        }
+        else kb = Keyboard.current; // debug keyboard crew (no PlayerInput)
+
+        bool submitted = false;
         if (kb != null)
         {
             // Digits only (the arrows and WASD walk), so typing never moves anyone.
@@ -89,9 +124,9 @@ public class CodeLock : MonoBehaviour
                 if (kb[TopRow[d]].wasPressedThisFrame || kb[Numpad[d]].wasPressedThisFrame)
                 { digits[sel] = d; sel = Mathf.Min(sel + 1, digits.Length - 1); feedText.text = ""; }
             if (kb.backspaceKey.wasPressedThisFrame) { digits[sel] = 0; sel = Mathf.Max(0, sel - 1); }
-            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) Try();
+            submitted = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
         }
-        foreach (var pad in Gamepad.all)
+        if (pad != null)
         {
             if (pad.dpad.left.wasPressedThisFrame) sel = Mathf.Max(0, sel - 1);
             if (pad.dpad.right.wasPressedThisFrame) sel = Mathf.Min(digits.Length - 1, sel + 1);
@@ -101,16 +136,16 @@ public class CodeLock : MonoBehaviour
         // E / A (the player's own interact) tries the code, on the press.
         var src = who.GetComponent<IInteractSource>();
         bool held = src != null && src.InteractHeld;
-        if (held && !wasHeld && Time.unscaledTime - openedAt > 0.2f) Try();
+        if (submitted || (held && !wasHeld && Time.unscaledTime - openedAt > 0.2f)) Try();
         wasHeld = held;
         Draw();
     }
 
     void Try()
     {
-        string tried = "";
-        foreach (var d in digits) tried += d;
-        if (tried == answer)
+        var tried = new char[digits.Length];
+        for (int i = 0; i < digits.Length; i++) tried[i] = (char)('0' + digits[i]);
+        if (submit(new string(tried)))
         {
             solvedAt = Time.unscaledTime;
             feedText.text = "Unlocked!";
@@ -194,7 +229,7 @@ public class CodeLock : MonoBehaviour
             dialText[i] = t;
         }
         feedText = Label(root, titleFont, 24, Red, new Vector2(0f, -206f), new Vector2(width - 40f, 32f));
-        hintText = Label(root, bodyFont, 19, Dim, new Vector2(0f, -248f), new Vector2(width - 40f, 28f));
+        hintText = Label(root, bodyFont, 19, Dim, new Vector2(0f, -243f), new Vector2(width - 40f, 49f));
     }
 
     static void Stretch(Image img, float inset)

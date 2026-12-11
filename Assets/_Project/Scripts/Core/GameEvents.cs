@@ -10,6 +10,9 @@ public static class GameEvents
 {
     // Flow (raised by GameManager)
     public static event Action<GameState> StateChanged;
+    public static event Action VoyageStarted;
+    /// <summary>The Captain has a source for this information: a witness or the Purser's wired alarm.</summary>
+    public static event Action<MysterySignal, int> MysteryNoticed;
     /// <summary>1, 2, 3 for the story parts, 4 for the iceberg.</summary>
     public static event Action<int> PartChanged;
     /// <summary>All 12 orders are done. Riham plays the Truth monologue here.</summary>
@@ -39,6 +42,8 @@ public static class GameEvents
     /// <summary>A player obeyed with time to spare (OrderDirector's speed reward). Second argument = their streak so far.</summary>
     public static event Action<ActiveOrder, int> SmartlyDone;
 
+    public static void RaiseVoyageStarted() => VoyageStarted?.Invoke();
+    public static void RaiseMysteryNoticed(MysterySignal signal, int seat) => MysteryNoticed?.Invoke(signal, seat);
     public static void RaiseStateChanged(GameState s) => StateChanged?.Invoke(s);
     public static void RaisePartChanged(int part) => PartChanged?.Invoke(part);
     public static void RaiseTruthStarted() => TruthStarted?.Invoke();
@@ -59,6 +64,8 @@ public static class GameEvents
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
+        VoyageStarted = null;
+        MysteryNoticed = null;
         StateChanged = null; PartChanged = null; TruthStarted = null;
         OrderIssued = null; OrderResolved = null; FakeNoticed = null;
         MetersChanged = null;

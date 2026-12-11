@@ -74,14 +74,14 @@ public class CrewRoster : MonoBehaviour
 
     void OnEnable()
     {
-        GameEvents.StateChanged += OnStateChanged;
+        GameEvents.VoyageStarted += ResetVoyage;
         GameEvents.HelpCalled += OnHelpCalled;
         GameEvents.StationBroken += OnStationBroken;
     }
 
     void OnDisable()
     {
-        GameEvents.StateChanged -= OnStateChanged;
+        GameEvents.VoyageStarted -= ResetVoyage;
         GameEvents.HelpCalled -= OnHelpCalled;
         GameEvents.StationBroken -= OnStationBroken;
     }
@@ -141,7 +141,8 @@ public class CrewRoster : MonoBehaviour
     {
         var list = new List<BotBrain>(Bots);
         if (list.Count == 0) return;
-        var chosen = list[Random.Range(0, list.Count)];
+        var run = RunRecord.Mystery;
+        var chosen = list[run != null ? run.ChooseStoker(list.Count) : Random.Range(0, list.Count)];
         foreach (var b in list) b.SetStoker(b == chosen);
         RunRecord.StokerSeat = chosen.Seat;
     }
@@ -216,9 +217,9 @@ public class CrewRoster : MonoBehaviour
         return BotMover.OnNavMesh(transform.position + offset, 3f);
     }
 
-    void OnStateChanged(GameState s)
+    void ResetVoyage()
     {
-        if (s != GameState.Part1 || !started) return; // the very first run is set up in Start
+        if (!started) return; // the very first run is set up in Start
         // A new run (first start, restart or Play again): fresh Stoker, everyone back home.
         requests.Clear();
         StokerBrain.ResetRun();

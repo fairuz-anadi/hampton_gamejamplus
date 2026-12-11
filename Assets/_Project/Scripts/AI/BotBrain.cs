@@ -245,6 +245,7 @@ public class BotBrain : MonoBehaviour, ICrewActor
         // Nothing urgent: a chat with a crewmate (BotSocial), else the ship's chores, else a moment's rest, when it
         // may strike up a chat. (Anadi: the Captain's orders go to the players now, so idle bots keep the ship busy.)
         if (BotSocial.Tick(this)) { Activity = "talking with a crewmate"; return; }
+        if (SideJobs.TryWitnessDuty(this)) { Activity = "filing correspondence"; return; }
         if (BotChores.Tick(this)) { Activity = "doing chores"; return; }
         Activity = "idle";
         BotSocial.Offer(this);

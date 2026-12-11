@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -83,13 +84,37 @@ public class GameManager : MonoBehaviour
 
     public void StartRun()
     {
+        // A command-line seed applies to every restart in a development build or editor session.
+        if (Debug.isDebugBuild)
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i + 1 < args.Length; i++)
+            {
+                if (args[i] != "-voyageSeed") continue;
+                if (int.TryParse(args[i + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int seed))
+                {
+                    StartSeededRun(seed);
+                    return;
+                }
+                Debug.LogWarning("[GameManager] -voyageSeed needs a signed 32-bit integer.");
+                break;
+            }
+        }
+        StartSeededRun(System.Guid.NewGuid().GetHashCode());
+    }
+
+    public void StartSeededRun(int seed)
+    {
         StopAllCoroutines();
         Overboard = false;
         RunRecord.Clear();
+        RunRecord.Mystery = new VoyageMystery(seed);
+        if (Debug.isDebugBuild) Debug.Log($"[GameManager] Mystery seed: {seed}");
         MeterSystem.Instance?.ResetMeters();
         IceWarnings.Instance?.ResetAll();
         var stoker = CrewRegistry.Stoker;
         RunRecord.StokerSeat = stoker != null ? stoker.Seat : 0;
+        GameEvents.RaiseVoyageStarted();
         SetState(GameState.Part1);
         OrderDirector.Instance?.Begin();
     }

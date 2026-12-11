@@ -17,7 +17,8 @@ public class GameplayCameraRig : MonoBehaviour
 {
     public static GameplayCameraRig Instance { get; private set; }
 
-    Camera cam;
+    Camera cam, recordsCamera;
+    int originalCameraMask, recordsLayerMask;
     Vector3 overviewPos;
     Quaternion overviewRot;
     float overviewFov;
@@ -39,6 +40,14 @@ public class GameplayCameraRig : MonoBehaviour
 
     public bool IsFollowing => follow != null && follow.enabled;
     public PlayerController Followed => followed;
+    public bool SharedOverview => humans.Count > 1;
+
+    public Camera CameraFor(Vector3 floorPosition)
+    {
+        var records = RecordsDeck.Instance;
+        return recordsCamera != null && recordsCamera.enabled && records != null
+            && (records.Upstairs(floorPosition) || records.AtUpperStairs(floorPosition)) ? recordsCamera : cam;
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()
@@ -65,6 +74,8 @@ public class GameplayCameraRig : MonoBehaviour
     void OnDisable()
     {
         IcebergSequence.CameraHandledExternally = false;
+        if (cam != null) cam.cullingMask = originalCameraMask;
+        if (recordsCamera != null) recordsCamera.enabled = false;
     }
 
     void OnDestroy()
@@ -78,6 +89,9 @@ public class GameplayCameraRig : MonoBehaviour
         cam = Camera.main;
         if (cam != null)
         {
+            originalCameraMask = cam.cullingMask;
+            int layer = LayerMask.NameToLayer(RecordsDeck.ViewLayer);
+            if (layer >= 0) recordsLayerMask = 1 << layer;
             overviewPos = cam.transform.position;
             overviewRot = cam.transform.rotation;
             overviewFov = cam.fieldOfView;
@@ -173,6 +187,7 @@ public class GameplayCameraRig : MonoBehaviour
     {
         if (cam == null) return;
         bool on = iceberg != null && iceberg.Active;
+        UpdateRecordsView(on);
         finale = Mathf.MoveTowards(finale, on ? 1f : 0f, Time.deltaTime / 2.5f);
         float k = Mathf.SmoothStep(0f, 1f, finale);
 
@@ -203,6 +218,43 @@ public class GameplayCameraRig : MonoBehaviour
             cam.transform.position += cam.transform.rotation * jitter;
             cam.transform.rotation *= Quaternion.Euler(0f, 0f, (Mathf.PerlinNoise(t * 0.6f, 2.1f) - 0.5f) * 3f * shake);
         }
+    }
+
+    void UpdateRecordsView(bool finaleActive)
+    {
+        var records = RecordsDeck.Instance;
+        bool shared = SharedOverview && records != null && !finaleActive;
+        cam.cullingMask = shared ? originalCameraMask & ~recordsLayerMask : originalCameraMask;
+
+        bool needsRecordsView = false;
+        if (shared)
+            foreach (var human in humans)
+                if (human != null && (records.Upstairs(human.Position) || records.AtUpperStairs(human.Position)))
+                { needsRecordsView = true; break; }
+
+        if (!needsRecordsView)
+        {
+            if (recordsCamera != null) recordsCamera.enabled = false;
+            return;
+        }
+
+        if (recordsCamera == null)
+        {
+            var view = new GameObject("Records Deck View", typeof(Camera));
+            view.transform.SetParent(transform, false);
+            recordsCamera = view.GetComponent<Camera>();
+            recordsCamera.CopyFrom(cam);
+            recordsCamera.cullingMask = originalCameraMask;
+            recordsCamera.rect = new Rect(0.64f, 0.055f, 0.345f, 0.49f);
+            recordsCamera.orthographic = true;
+            recordsCamera.orthographicSize = 4.6f;
+            recordsCamera.nearClipPlane = 0.2f;
+            recordsCamera.farClipPlane = 22f;
+            recordsCamera.depth = cam.depth + 1f;
+        }
+        recordsCamera.transform.SetPositionAndRotation(records.transform.TransformPoint(new Vector3(3.58f, 11.8f, 51.5f)),
+            Quaternion.LookRotation(-records.transform.up, records.transform.forward));
+        recordsCamera.enabled = true;
     }
 
     // ---------- Fade in from Begin Voyage ----------

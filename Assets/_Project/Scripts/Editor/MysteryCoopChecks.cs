@@ -1,0 +1,302 @@
+using System;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+/// <summary>Exercises the actual ship and input devices. Run with -executeMethod MysteryCoopChecks.RunBatch -mysteryCrew 1|2|3.</summary>
+public static class MysteryCoopChecks
+{
+    static Keyboard keyboard;
+    static Gamepad[] pads;
+    static int crewCount, phase, nextFrame, wrongTries, dial, dialSteps;
+    static double deadline, openedAt;
+    static float acceptInputsAt;
+    static bool oldEnabled, released, reacting, readingSoloCounter;
+    static EnterPlayModeOptions oldOptions;
+    static InputSettings.BackgroundBehavior oldBackground;
+    static InputSettings.EditorInputBehaviorInPlayMode oldEditorInput;
+    static VoyageMystery run;
+    static PlayerController first, operatorPlayer;
+    static MysteryPlacement.Site counter, archive;
+
+    public static void RunBatch()
+    {
+        var flags = Environment.GetCommandLineArgs();
+        int choice = Array.IndexOf(flags, "-mysteryCrew");
+        crewCount = choice >= 0 && choice + 1 < flags.Length && int.TryParse(flags[choice + 1], out int count)
+            ? Mathf.Clamp(count, 1, 3) : 2;
+        phase = nextFrame = wrongTries = dial = dialSteps = 0;
+        released = reacting = readingSoloCounter = false;
+        keyboard = null;
+        oldEnabled = EditorSettings.enterPlayModeOptionsEnabled;
+        oldOptions = EditorSettings.enterPlayModeOptions;
+        oldBackground = InputSystem.settings.backgroundBehavior;
+        oldEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+        EditorSettings.enterPlayModeOptionsEnabled = true;
+        EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
+        InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        EditorSceneManager.OpenScene(OpeningSceneBuilder.ShipScenePath, OpenSceneMode.Single);
+        deadline = EditorApplication.timeSinceStartup + 165;
+        EditorApplication.update += Tick;
+        EditorApplication.EnterPlaymode();
+    }
+
+    static void Tick()
+    {
+        try
+        {
+            if (EditorApplication.timeSinceStartup > deadline) throw new InvalidOperationException($"Timed out in step {phase}.");
+            if (!EditorApplication.isPlaying || Time.frameCount < nextFrame) return;
+            switch (phase)
+            {
+                case 0: JoinCrew(); break;
+                case 1: ApproachFilings(); break;
+                case 2: ReadFilings(); break;
+                case 3: ReviewDiscoveries(); break;
+                case 4: OpenDials(); break;
+                case 5: RejectForeignInput(); break;
+                case 6: EnterCode(); break;
+                case 7: CheckAlarmAndEvidence(); break;
+                case 8: CheckResultsEvidence(); break;
+            }
+        }
+        catch (Exception failure) { Finish(failure.Message); }
+    }
+
+    static void JoinCrew()
+    {
+        PlayerSlots.Clear();
+        keyboard = InputSystem.AddDevice<Keyboard>("MysteryKeyboard");
+        Require(PlayerSlots.Join(keyboard), "Could not join the keyboard seat.");
+        pads = new Gamepad[crewCount - 1];
+        for (int i = 0; i < pads.Length; i++)
+        {
+            pads[i] = InputSystem.AddDevice<Gamepad>("MysteryGamepad" + (i + 2));
+            Require(PlayerSlots.Join(pads[i]), $"Could not join gamepad seat {i + 2}.");
+        }
+        SceneManager.LoadScene("Ship");
+        Advance(1, 5);
+    }
+
+    static void ApproachFilings()
+    {
+        run = RunRecord.Mystery;
+        if (run?.Locations == null || !run.EncounterPlanned || PartCard.IsShowing) return;
+        first = CrewRegistry.BySeat(1) as PlayerController;
+        operatorPlayer = CrewRegistry.BySeat(crewCount == 1 ? 1 : 2) as PlayerController;
+        if (first == null || operatorPlayer == null) return;
+        Require((run.WitnessSeat == 0) == (crewCount == 3), "The roster requires a witness even when only the Stoker is available.");
+        var activeSites = MysteryPlacement.FindReachableSites(RecordsDeck.Instance.transform.parent)
+            .Where(site => run.Locations[site.Kind] == site.Id).ToDictionary(site => site.Kind);
+        var register = activeSites[MysteryPoint.RouteRegister];
+        counter = activeSites[MysteryPoint.CompanyCountersign];
+        archive = activeSites[MysteryPoint.Archive];
+        OrderDirector.Instance.Stop();
+        CaptainDirector.Instance.Silence();
+        Move(first, register.Approach);
+        if (crewCount > 1) Move(operatorPlayer, counter.Approach);
+        Advance(2, 5);
+    }
+
+    static void ReadFilings()
+    {
+        if (readingSoloCounter && ClueCloseUp.IsOpenFor(first)) return;
+        InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+        if (crewCount > 1)
+            InputSystem.QueueStateEvent(pads[0], new GamepadState().WithButton(GamepadButton.South));
+        Advance(3, 3);
+    }
+
+    static void ReviewDiscoveries()
+    {
+        Require(run.DiscoveredBySeat.TryGetValue(MysteryPoint.RouteRegister, out int registerSeat) && registerSeat == 1,
+            "The keyboard seat could not read the chart dispatch.");
+        Require(ClueCloseUp.IsOpenFor(first), "The filing was not displayed.");
+        if (crewCount == 1 && !readingSoloCounter)
+        {
+            readingSoloCounter = true;
+            Release();
+            Move(first, counter.Approach);
+            Advance(2, 5);
+            return;
+        }
+        if (crewCount == 1)
+            Require(run.DiscoveredBySeat.TryGetValue(MysteryPoint.CompanyCountersign, out int soloSeat)
+                && soloSeat == 1, "The solo player could not read the wireless copy.");
+        if (crewCount > 1)
+        {
+            Require(run.DiscoveredBySeat.TryGetValue(MysteryPoint.CompanyCountersign, out int counterSeat) && counterSeat == 2
+                && ClueCloseUp.IsOpenFor(operatorPlayer), "The controller seat could not read at the same time.");
+            Require(!FocusMode.Focused, "Reading a private note obscured the shared HUD.");
+        }
+        Release();
+        Move(first, RecordsDeck.Instance.StairFoot);
+        Move(operatorPlayer, archive.Approach);
+        Advance(4, 14);
+    }
+
+    static void OpenDials()
+    {
+        if (ClueCloseUp.IsOpenFor(operatorPlayer)) return;
+        var rig = GameplayCameraRig.Instance;
+        Require(rig != null && rig.SharedOverview == (crewCount > 1), "Unexpected camera mode.");
+        Require((rig.CameraFor(operatorPlayer.Position) != Camera.main) == (crewCount > 1), "The office was not visible in the expected view.");
+        if (crewCount > 1)
+            Require(rig.CameraFor(first.Position) == Camera.main, "The working deck lost its own camera.");
+        Submit(interact: true);
+        acceptInputsAt = Time.unscaledTime + 0.45f;
+        Advance(5, 5);
+    }
+
+    static void RejectForeignInput()
+    {
+        Require(CodeLock.IsOpenFor(operatorPlayer), "The actor in reach could not open the safe dials.");
+        Release();
+        if (crewCount > 1)
+        {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit9, Key.Enter));
+            if (pads.Length == 2)
+                InputSystem.QueueStateEvent(pads[1], new GamepadState().WithButton(GamepadButton.DpadUp).WithButton(GamepadButton.South));
+            }
+        Advance(6, 4);
+    }
+
+    static void EnterCode()
+    {
+        if (Time.unscaledTime < acceptInputsAt) return;
+        if (wrongTries == 0)
+            Require(run.PasswordAttempts == 0, "Another player's keyboard or gamepad submitted the lock.");
+        if (!released)
+        {
+            Release();
+            released = true;
+            Advance(6, 2);
+            return;
+        }
+        released = false;
+
+        if (wrongTries < 3)
+        {
+            Require(run.PasswordAttempts == wrongTries, $"Expected {wrongTries} attempts, got {run.PasswordAttempts}. Lock open: {CodeLock.IsOpenFor(operatorPlayer)}.");
+            Submit();
+            wrongTries++;
+            Advance(6, 3);
+            return;
+        }
+
+        Require((run.CaptainSignals & MysterySignal.AlarmFailed) != 0, "Three wrong entries failed to signal the bridge.");
+        if (dial == VoyageMystery.CodeLength)
+        {
+            CaptainDirector.LineStarted += OnCaptainLine;
+            Submit();
+            openedAt = EditorApplication.timeSinceStartup;
+            Advance(7, 4);
+            return;
+        }
+
+        int digit = run.Password[dial] - '0';
+        if (crewCount == 1)
+        {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Enum.Parse<Key>("Digit" + digit)));
+            dial++;
+        }
+        else
+        {
+            int turns = digit <= 5 ? digit : 10 - digit;
+            if (dialSteps < turns)
+            {
+                Pad(digit <= 5 ? GamepadButton.DpadUp : GamepadButton.DpadDown);
+                dialSteps++;
+            }
+            else
+            {
+                Pad(GamepadButton.DpadRight);
+                dialSteps = 0;
+                dial++;
+            }
+        }
+        Advance(6, 2);
+    }
+
+    static void CheckAlarmAndEvidence()
+    {
+        Require(run.ArchiveOpened && run.OpenedBySeat == operatorPlayer.Seat && run.PasswordAttempts == 4,
+            $"The paired player did not open the archive (attempts {run.PasswordAttempts}, opener {run.OpenedBySeat}).");
+        Require((run.CaptainSignals & MysterySignal.ArchiveOpened) != 0 && !string.IsNullOrEmpty(run.FilerName),
+            "The open archive did not signal the Captain or record the Stoker's filing.");
+        if (!reacting && EditorApplication.timeSinceStartup - openedAt < 12) return;
+        Require(reacting, "The Captain never reacted to the first-part opening.");
+        if (crewCount == 3)
+        {
+            GameManager.Instance.ThrowOverboard(first.Seat);
+            Require(first.IsOverboard && run.DiscoveredBySeat[MysteryPoint.RouteRegister] == first.Seat && run.ArchiveOpened,
+                "The crew lost a clue after its reader went overboard.");
+            GameManager.Instance.FinishIceberg(15f);
+            Advance(8, 4);
+            return;
+        }
+        Finish(null);
+    }
+
+    static void CheckResultsEvidence()
+    {
+        if (SceneManager.GetActiveScene().name != "Results") return;
+        Require(RunRecord.HasEnding && RunRecord.Mystery == run && run.ArchiveOpened, "Results lost the recovered file.");
+        Require(UnityEngine.Object.FindObjectsByType<Text>(FindObjectsInactive.Include).Any(text =>
+            text.text.Contains("LOSS STATEMENT PREDATES SAILING")), "Results did not display the recovered evidence.");
+        Finish(null);
+    }
+
+    static void OnCaptainLine(string text) => reacting |= text == CaptainScript.MysteryEarly;
+
+    static void Move(PlayerController player, Vector3 foot)
+    {
+        player.GetComponent<ThirdPersonMover>().Teleport(foot, 0f);
+        Physics.SyncTransforms();
+    }
+
+    static void Pad(GamepadButton button) => InputSystem.QueueStateEvent(pads[0], new GamepadState().WithButton(button));
+
+    static void Submit(bool interact = false)
+    {
+        if (crewCount == 1) InputSystem.QueueStateEvent(keyboard, new KeyboardState(interact ? Key.E : Key.Enter));
+        else Pad(GamepadButton.South);
+    }
+
+    static void Release()
+    {
+        InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+        foreach (var pad in pads) InputSystem.QueueStateEvent(pad, new GamepadState());
+    }
+
+    static void Advance(int next, int frames)
+    {
+        phase = next;
+        nextFrame = Time.frameCount + frames;
+    }
+
+    static void Require(bool condition, string detail)
+    {
+        if (!condition) throw new InvalidOperationException(detail);
+    }
+
+    static void Finish(string failure)
+    {
+        EditorApplication.update -= Tick;
+        CaptainDirector.LineStarted -= OnCaptainLine;
+        EditorSettings.enterPlayModeOptionsEnabled = oldEnabled;
+        EditorSettings.enterPlayModeOptions = oldOptions;
+        InputSystem.settings.backgroundBehavior = oldBackground;
+        InputSystem.settings.editorInputBehaviorInPlayMode = oldEditorInput;
+        if (failure == null) Debug.Log($"[MysteryCoopChecks] PASS with {crewCount} seat(s): clue input, floor views, paired dials, alarm and Captain.");
+        else Debug.LogError($"[MysteryCoopChecks] {crewCount} seat(s), step {phase}: {failure}");
+        if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
+        EditorApplication.delayCall += () => EditorApplication.Exit(failure == null ? 0 : 1);
+    }
+}

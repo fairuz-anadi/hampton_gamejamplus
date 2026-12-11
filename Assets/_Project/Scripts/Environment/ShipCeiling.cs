@@ -56,7 +56,16 @@ public static class ShipCeiling
         var s = Ship;
         if (s == null) return maxDist;
         Vector3 o = s.InverseTransformPoint(origin), d = s.InverseTransformDirection(dir);
-        float best = Enter(o, d, maxDist, new Vector3(-HalfWidth, CeilingY, FromZ), new Vector3(HalfWidth, TopY, ToZ));
+        float best;
+        if (RecordsDeck.Instance == null)
+            best = Enter(o, d, maxDist, new Vector3(-HalfWidth, CeilingY, FromZ), new Vector3(HalfWidth, TopY, ToZ));
+        else
+        {
+            // The flight and office have real wall and floor colliders. Keep the virtual roof above them.
+            best = Enter(o, d, maxDist, new Vector3(-HalfWidth, CeilingY, FromZ), new Vector3(HalfWidth, TopY, 40f));
+            best = Mathf.Min(best, Enter(o, d, maxDist, new Vector3(-HalfWidth, CeilingY, RecordsDeck.Bow), new Vector3(HalfWidth, TopY, ToZ)));
+            best = Mathf.Min(best, Enter(o, d, maxDist, new Vector3(-HalfWidth, RecordsDeck.Ceiling, 40f), new Vector3(HalfWidth, TopY, RecordsDeck.Bow)));
+        }
         // The fascia round the ends and the sides, under the block.
         float y0 = WallTopY, y1 = CeilingY;
         best = Mathf.Min(best, Enter(o, d, maxDist, new Vector3(-HalfWidth, y0, FromZ - Fascia * 0.5f), new Vector3(HalfWidth, y1, FromZ + Fascia * 0.5f)));

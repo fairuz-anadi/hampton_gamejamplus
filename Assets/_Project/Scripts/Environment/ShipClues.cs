@@ -233,7 +233,7 @@ public class ShipClues : MonoBehaviour
     bool paperWasHeld, paperOpen;
     RectTransform paperView, paperPrompt;
     CanvasGroup paperGroup, paperPromptGroup;
-    Text paperPromptText;
+    Text paperPromptText, paperFiling;
 
     void Message(int part, float inPart2)
     {
@@ -266,7 +266,16 @@ public class ShipClues : MonoBehaviour
         if (held && !paperWasHeld && who != null)
         {
             if (paperOpen) ClosePaper();
-            else { paperOpen = true; paperReader = who; messageShown = true; }
+            else
+            {
+                paperOpen = true;
+                paperReader = who;
+                messageShown = true;
+                var run = RunRecord.Mystery;
+                var actor = who.GetComponent<ICrewActor>();
+                if (actor != null) run?.ReadTelegram(actor.Seat);
+                paperFiling.text = run != null ? $"COMPANY COUNTERSIGN  {run.CompanyCountersign}" : "";
+            }
         }
         paperWasHeld = held;
 
@@ -333,6 +342,7 @@ public class ShipClues : MonoBehaviour
         var body = Place(Label(paperView, typewriter, 40, ink, new Vector2(820f, 220f)), new Vector2(0f, 20f));
         body.text = message.Replace("  ", "\n");
         body.lineSpacing = 1.25f;
+        paperFiling = Place(Label(paperView, typewriter, 22, ink, new Vector2(820f, 34f)), new Vector2(0f, -146f));
         Place(Label(paperView, hand, 28, new Color(0.7f, 0.2f, 0.16f), new Vector2(600f, 40f)), new Vector2(230f, -200f)).text = "burn after reading";
         Place(Label(paperView, hand, 24, new Color(0.45f, 0.33f, 0.22f), new Vector2(600f, 36f)), new Vector2(-180f, -240f)).text = "E   put it down";
         paperView.anchoredPosition = new Vector2(0f, 40f);

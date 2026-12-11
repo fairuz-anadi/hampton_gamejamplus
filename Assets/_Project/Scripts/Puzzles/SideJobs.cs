@@ -8,14 +8,14 @@ using UnityEngine.UI;
 /// Easy side jobs that need a little thinking (playtest: "add tasks with passwords, or that need the player's
 /// intelligence"). They fill the quiet between the Captain's orders and show in the mission panel when you have no
 /// order. Each one is a number code worked out from clues on the deck, new every run:
-///   The purser's safe (wireless room): the code is the year on a brass plaque in the corridor.
+///   The purser's safe (records deck): company filing marks from the voyage's shared case.
 ///   The cargo locker (corridor):       add up the numbers stencilled on three crates along the promenade.
 ///   The signal lamp (bow):             count the lamp's blinks (three groups) and enter them at the signal box.
 /// Opening each one turns up a small piece of the story. Optional: nothing is lost by skipping them, and the Captain's
 /// orders always come first. Props are built in code where there's free deck; E on them reads a clue or opens the
-/// lock (CodeLock). Spawns itself in the Ship scene. Owner: Anadi.
+/// lock (CodeLock). The archive uses authored sockets, independently of the side-job queue.
 /// </summary>
-public class SideJobs : MonoBehaviour
+public partial class SideJobs : MonoBehaviour
 {
     public static SideJobs Instance { get; private set; }
 
@@ -51,11 +51,14 @@ public class SideJobs : MonoBehaviour
     }
 
     readonly List<Job> jobs = new List<Job>();
-    readonly List<(Transform t, string verb, System.Action<Component> use)> props = new List<(Transform, string, System.Action<Component>)>();
+    readonly List<(Transform t, string verb, System.Action<Component> use, MysteryPlacement.Site? site, System.Func<Component, bool> available)> props =
+        new List<(Transform, string, System.Action<Component>, MysteryPlacement.Site?, System.Func<Component, bool>)>();
     readonly List<Vector3> taken = new List<Vector3>();
     readonly Dictionary<Component, bool> wasHeld = new Dictionary<Component, bool>();
     bool built, offering;
-    float voyageStart = -1f, nextOfferAt;
+    float nextOfferAt;
+    VoyageMystery mystery;
+    Transform placedProps;
     System.Random rnd;
     Font font;
 
@@ -84,25 +87,62 @@ public class SideJobs : MonoBehaviour
     }
 
     void Awake() => Instance = this;
-    void OnDestroy() { if (Instance == this) Instance = null; }
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+        Destroy(bulbOn);
+        Destroy(bulbOff);
+    }
+
+    void OnEnable() => GameEvents.OrderResolved += OnInvestigatorReport;
+    void OnDisable() => GameEvents.OrderResolved -= OnInvestigatorReport;
+
+    void ResetProps(VoyageMystery next)
+    {
+        if (placedProps != null)
+        {
+            CodeLock.Close();
+            ClueCloseUp.Hide();
+            placedProps.gameObject.SetActive(false);
+            Destroy(placedProps.gameObject);
+        }
+
+        Destroy(bulbOn);
+        Destroy(bulbOff);
+        lampBulb = null;
+        lampLight = null;
+        props.Clear();
+        jobs.Clear();
+        taken.Clear();
+        wasHeld.Clear();
+        built = offering = false;
+        mystery = next;
+        witnessDestination = null;
+        witnessTimeLimit = -1f;
+        witnessConversationUntil = -1f;
+        nextWitnessCheck = 0f;
+    }
 
     void Update()
     {
         var gm = GameManager.Instance;
         bool voyage = gm != null && gm.State >= GameState.Part1 && gm.State <= GameState.Part3 && !gm.Overboard;
-        if (!voyage) { offering = false; if (prompt != null) promptGroup.alpha = 0f; return; }
-        if (voyageStart < 0f) voyageStart = Time.time;
+        if (!voyage || RunRecord.Mystery == null) { offering = false; if (prompt != null) promptGroup.alpha = 0f; return; }
+        if (mystery != RunRecord.Mystery) ResetProps(RunRecord.Mystery);
 
         // The deck's NavMesh is baked at runtime (CrewRoster); place props once it's there.
         if (!built)
         {
-            if (Time.time - voyageStart < 2f || !NavMesh.SamplePosition(new Vector3(0f, 0f, 30f), out _, 3f, NavMesh.AllAreas)) return;
+            if (Time.time - RunRecord.RunStartTime < 2f || !NavMesh.SamplePosition(new Vector3(0f, 0f, 30f), out _, 3f, NavMesh.AllAreas)) return;
             Build();
             built = true;
-            nextOfferAt = voyageStart + firstAfter;
+            nextOfferAt = RunRecord.RunStartTime + firstAfter;
         }
         if (!offering && Time.time >= nextOfferAt) offering = true;
 
+        PrepareEncounter();
+        WatchRecordsStairs();
         BlinkLamp();
         Interact();
     }
@@ -113,49 +153,59 @@ public class SideJobs : MonoBehaviour
     {
         Component nearWho = null;
         int nearIndex = -1;
-        float best = useRange;
+        float nearest = useRange;
         foreach (var c in CrewRegistry.All)
         {
-            if (c.IsBot || !(c is Component comp) || !CanUse(comp)) continue;
+            if (c.IsBot || !(c is Component comp)) continue;
+            var source = comp.GetComponent<IInteractSource>();
+            bool held = source != null && source.InteractHeld;
+            wasHeld.TryGetValue(comp, out bool was);
+            wasHeld[comp] = held;
+            if (c.IsLockedOut || !CanUse(c, comp)) continue;
+            float actorRange = useRange;
+            int actorProp = -1;
+
             for (int i = 0; i < props.Count; i++)
             {
-                if (props[i].t == null) continue;
-                float d = Flat(props[i].t.position - comp.transform.position);
-                if (d < best) { best = d; nearWho = comp; nearIndex = i; }
+                var prop = props[i];
+                if (prop.t == null || (!prop.site.HasValue && Mathf.Abs(prop.t.position.y - comp.transform.position.y) > 1.4f))
+                    continue;
+                float distance = Flat(prop.t.position - comp.transform.position);
+                if (distance >= actorRange) continue;
+                if (prop.site.HasValue && !prop.site.Value.CanReach(comp.transform.position)) continue;
+                if (prop.available != null && !prop.available(comp)) continue;
+                actorRange = distance;
+                actorProp = i;
             }
-        }
-
-        // E (or A) on the press, from whoever is in reach.
-        if (nearWho != null)
-        {
-            var src = nearWho.GetComponent<IInteractSource>();
-            bool held = src != null && src.InteractHeld;
-            wasHeld.TryGetValue(nearWho, out bool was);
-            wasHeld[nearWho] = held;
-            if (held && !was) props[nearIndex].use(nearWho);
+            if (actorProp < 0) continue;
+            if (held && !was) props[actorProp].use(comp);
+            if (actorRange < nearest) { nearest = actorRange; nearWho = comp; nearIndex = actorProp; }
         }
 
         // The prompt, over the prop.
         float dt = Time.unscaledDeltaTime;
-        bool show = nearWho != null && !CodeLock.IsOpen && !ClueCloseUp.IsOpen && Camera.main != null;
+        var rig = GameplayCameraRig.Instance;
+        var camera = nearWho != null && rig != null ? rig.CameraFor(nearWho.transform.position) : Camera.main;
+        bool show = nearWho != null && !CodeLock.IsOpenFor(nearWho) && !ClueCloseUp.IsOpenFor(nearWho.GetComponent<ICrewActor>()) && camera != null;
         promptGroup.alpha = Mathf.MoveTowards(promptGroup.alpha, show ? 1f : 0f, dt * 6f);
         if (show)
         {
             promptText.text = $"{HudText.KeyFor(HudText.Key.Interact, nearWho)}   {props[nearIndex].verb}";
-            Vector3 sp = Camera.main.WorldToScreenPoint(props[nearIndex].t.position + Vector3.up * 0.9f);
+            Vector3 sp = camera.WorldToScreenPoint(props[nearIndex].t.position + Vector3.up * 0.9f);
             if (sp.z > 0f && RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, sp, null, out var local)) prompt.anchoredPosition = local;
         }
     }
 
     /// <summary>Free hands and nothing else wanting their E: no station, no Captain, no bottle, no open card.</summary>
-    static bool CanUse(Component who)
+    static bool CanUse(ICrewActor actor, Component who)
     {
-        if (CaptainTalk.IsOpen || ChartView.IsOpen || CodeLock.IsOpen) return false;
+        if (CaptainTalk.IsOpen || ChartView.IsOpen || CodeLock.IsOpenFor(who) || ClueCloseUp.IsOpenFor(actor) || PartCard.IsShowing
+            || (PauseMenu.Instance != null && PauseMenu.Instance.IsPaused)) return false;
         var it = who.GetComponent<Interactor>();
         if (it != null && (it.NearestStation != null || it.IsCarrying || it.IsSteering)) return false;
         if (ShipClues.NearBottle(who.transform.position) || ShipClues.ReadingPaper) return false;
         var cap = CaptainOnDeck.Instance;
-        if (cap != null && Flat(cap.Position - who.transform.position) < 2f) return false;
+        if (cap != null && Vector3.Distance(cap.Position, who.transform.position) < 2f) return false;
         return true;
     }
 
@@ -166,63 +216,142 @@ public class SideJobs : MonoBehaviour
         nextOfferAt = Time.time + gap;
         offering = false;
         ClueCloseUp.Show(job.Lock, who, job.RewardTitle, job.RewardLines);
-        Debug.Log($"[SideJobs] Solved: {job.Title} ({job.Code})");
+        Debug.Log($"[SideJobs] Solved: {job.Title}");
     }
 
-    // ---------- The three jobs ----------
+    // ---------- The archive and side jobs ----------
 
     void Build()
     {
         rnd = new System.Random();
         var theme = UiTheme.Load();
         font = theme != null && theme.title != null ? theme.title : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        BuildPrompt();
-        BuildSafe();
+        if (prompt == null) BuildPrompt();
+
+        placedProps = new GameObject("VoyageProps").transform;
+        placedProps.SetParent(transform, false);
+        BuildArchive();
         BuildCrates();
         BuildLamp();
-        Debug.Log($"[SideJobs] Ready: {jobs.Count} side jobs ({string.Join(", ", jobs.ConvertAll(j => j.Title + " = " + j.Code))})");
+        Debug.Log($"[SideJobs] Ready: {jobs.Count} side jobs.");
     }
 
-    void BuildSafe()
+    void BuildArchive()
     {
-        int year = 1900 + rnd.Next(3, 13);
-        if (!WallSpot(9f, 15.5f, out var plaquePos, out var normal)) return;
-        var safePos = FloorSpot(56.8f, 63.2f, new Vector3(0.7f, 0.85f, 0.6f));
-        if (safePos == null) return;
-
-        var plaque = new GameObject("SideJob_Plaque").transform;
-        plaque.SetParent(transform, false);
-        plaque.SetPositionAndRotation(plaquePos + normal * 0.03f, Quaternion.LookRotation(-normal));
-        Block(plaque, Vector3.zero, new Vector3(0.95f, 0.6f, 0.04f), new Color(0.72f, 0.55f, 0.25f), false);
-        Words(plaque, new Vector3(0f, 0f, -0.03f), "SS PROMISED PORT\nLAUNCHED " + year, 0.0016f, new Color(0.15f, 0.1f, 0.05f), 90);
-
-        var safe = Prop("SideJob_Safe", safePos.Value, new Vector3(0.7f, 0.85f, 0.6f), new Color(0.2f, 0.22f, 0.25f));
-        Block(safe, new Vector3(0f, 0.5f, -0.31f), new Vector3(0.22f, 0.22f, 0.04f), new Color(0.8f, 0.66f, 0.3f), false); // the dial
-        Words(safe, new Vector3(0f, 0.75f, -0.32f), "PURSER", 0.004f, new Color(0.86f, 0.68f, 0.34f), 40);
-
-        bool readPlaque = false;
-        var job = new Job
+        var run = mystery;
+        var mood = FindAnyObjectByType<PartMood>();
+        var valid = MysteryPlacement.FindReachableSites(mood != null ? mood.transform : null);
+        var candidates = valid.ConvertAll(site => (site.Kind, site.Id));
+        if (!run.TryPlace(candidates))
         {
-            Title = "Open the purser's safe",
-            Code = year.ToString(),
-            Lock = safe,
-            RewardTitle = "INSIDE THE SAFE",
-            RewardLines = new[] { "A second ice warning, stamped RECEIVED.", "Someone read it. Then locked it away." },
-        };
-        job.Steps = new System.Func<string>[] { () => "Find the plaque · corridor", () => "Its year opens the safe", () => "Opened" };
-        job.Step = () => job.Done ? 2 : readPlaque ? 1 : 0;
-        jobs.Add(job);
-        props.Add((plaque, "Read the plaque", who =>
+            Debug.LogWarning("[SideJobs] Archive unavailable: each clue and the safe need a reachable socket on this deck.");
+            return;
+        }
+
+        foreach (var site in valid)
         {
-            readPlaque = true;
-            ClueCloseUp.Show(plaque, who, "BRASS PLAQUE", new[] { "SS PROMISED PORT", $"Launched {year}." });
-        }));
-        props.Add((safe, "Open the safe", who =>
-        {
-            if (job.Done) { ClueCloseUp.Show(safe, who, job.RewardTitle, job.RewardLines); return; }
-            CodeLock.Open("THE PURSER'S SAFE", job.Code, safe, who, () => Solved(job, who));
-        }));
+            // Keep the unrelated crate and signal puzzles clear of every authored approach for replay.
+            taken.Add(site.Position);
+            taken.Add(site.Approach);
+            if (run.Locations[site.Kind] != site.Id) continue;
+            if (site.Kind == MysteryPoint.Archive) BuildSafe(run, site);
+            else BuildArchiveDocument(run, site);
+        }
+        BuildOfficeLetter();
     }
+
+    void BuildOfficeLetter()
+    {
+        var records = RecordsDeck.Instance;
+        if (records == null) return;
+        var letter = new GameObject("PurserLetter").transform;
+        letter.SetParent(placedProps, false);
+        letter.SetPositionAndRotation(records.transform.TransformPoint(new Vector3(4.7f, RecordsDeck.Floor + 1.017f, 51.52f)),
+            records.transform.rotation * Quaternion.Euler(0f, 12f, 0f));
+        Block(letter, Vector3.zero, new Vector3(0.37f, 0.012f, 0.24f), new Color(0.93f, 0.86f, 0.72f), false);
+        foreach (var child in letter.GetComponentsInChildren<Transform>(true))
+            child.gameObject.layer = LayerMask.NameToLayer(RecordsDeck.ViewLayer);
+        AddProp(letter, "Read the letter", who =>
+        {
+            bool focus = GameplayCameraRig.Instance == null || !GameplayCameraRig.Instance.SharedOverview;
+            ClueCloseUp.Show(letter, who, "LETTER TO THE PURSER", new[]
+            {
+                "I don't know where to wait.",
+                "You crossed out Grey Cove twice.",
+                "Please write when you get in.",
+            }, focus);
+        }, available: who => records.Upstairs(who.transform.position));
+    }
+
+    void BuildSafe(VoyageMystery run, MysteryPlacement.Site site)
+    {
+        var safe = Prop("SideJob_Safe", site.Position, MysteryPlacement.SafeSize, new Color(0.2f, 0.22f, 0.25f));
+        safe.rotation = site.Rotation;
+        Block(safe, new Vector3(0f, 0.5f, -0.31f), new Vector3(0.22f, 0.22f, 0.04f), new Color(0.8f, 0.66f, 0.3f), false);
+        Words(safe, new Vector3(0f, 0.75f, -0.32f), "PURSER", 0.004f, new Color(0.86f, 0.68f, 0.34f), 40);
+        Words(safe, new Vector3(0f, 0.2f, -0.32f), "ALARM TO BRIDGE", 0.0025f, new Color(0.86f, 0.68f, 0.34f), 28);
+        int layer = LayerMask.NameToLayer(RecordsDeck.ViewLayer);
+        foreach (var child in safe.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = layer;
+
+        string[] Evidence() => new[]
+        {
+            "Ice warning · stamped RECEIVED",
+            "Loss statement · dated yesterday",
+            "Cause: Captain intoxicated.",
+            string.IsNullOrEmpty(run.FilerName) ? "Payable at Grey Cove." : $"Filed by {run.FilerName}.",
+        };
+        AddProp(safe, "Inspect the purser's safe", who =>
+        {
+            bool focus = GameplayCameraRig.Instance == null || !GameplayCameraRig.Instance.SharedOverview;
+            if (run.ArchiveOpened)
+            {
+                ClueCloseUp.Show(safe, who, "PURSER'S FILE", Evidence(), focus);
+                return;
+            }
+
+            var actor = who.GetComponent<ICrewActor>();
+            if (actor == null) return;
+            CodeLock.Open("REGISTER, THEN COUNTERSIGN", VoyageMystery.CodeLength, safe, who,
+                tried => SubmitAtSafe(run, tried, actor.Seat, site.Position),
+                () => ClueCloseUp.Show(safe, who, "PURSER'S FILE", Evidence(), focus),
+                () => RunRecord.Mystery == run && GameManager.Instance != null
+                    && GameManager.Instance.State >= GameState.Part1 && GameManager.Instance.State <= GameState.Part3
+                    && !GameManager.Instance.Overboard && !PartCard.IsShowing
+                    && site.CanReach(who.transform.position), focus,
+                run.KnowsRegister || run.KnowsCountersign
+                    ? $"Crew notes   {(run.KnowsRegister ? run.RouteRegister : "__")} · {(run.KnowsCountersign ? run.CompanyCountersign : "__")}"
+                    : null);
+        }, site);
+    }
+
+    void BuildArchiveDocument(VoyageMystery run, MysteryPlacement.Site site)
+    {
+        var document = new GameObject("Mystery_" + site.Id).transform;
+        document.SetParent(placedProps, false);
+        document.SetPositionAndRotation(site.Position, site.Rotation);
+        Block(document, Vector3.zero, MysteryPlacement.DocumentSize, new Color(0.37f, 0.25f, 0.15f), false);
+        Block(document, new Vector3(0f, 0.035f, -0.028f), new Vector3(0.35f, 0.23f, 0.012f), new Color(0.94f, 0.86f, 0.68f), false);
+
+        var (title, lines) = site.Kind switch
+        {
+            MysteryPoint.RouteRegister => ("CHART DISPATCH", new[] { $"Route register {run.RouteRegister}.", "Pencilled course to be filed privately." }),
+            MysteryPoint.CompanyCountersign => ("WIRELESS COUNTERFOIL", new[] { $"Company countersign {run.CompanyCountersign}.", "Private traffic. Purser's copy." }),
+            _ => ("CLERK'S CARBON", new[] { $"Route register {run.RouteRegister}.", $"Countersign {run.CompanyCountersign}.", "Keep a copy off the bridge." }),
+        };
+        AddProp(document, "Read the filing", who =>
+        {
+            var actor = who.GetComponent<ICrewActor>();
+            if (actor != null && RunRecord.Mystery == run && run.Discover(site.Kind, actor.Seat)
+                && site.Kind != MysteryPoint.DuplicateFiling && SeenByOfficer(who))
+                NotifyCaptain(MysterySignal.FilingWitnessed, actor.Seat);
+            bool focus = GameplayCameraRig.Instance == null || !GameplayCameraRig.Instance.SharedOverview;
+            ClueCloseUp.Show(document, who, title, lines, focus);
+        }, site);
+    }
+
+    void AddProp(Transform prop, string verb, System.Action<Component> use, MysteryPlacement.Site? site = null,
+        System.Func<Component, bool> available = null)
+        => props.Add((prop, verb, use, site, available));
 
     void BuildCrates()
     {
@@ -254,11 +383,11 @@ public class SideJobs : MonoBehaviour
             }
             Words(crate, new Vector3(0f, 0.77f, 0f), numbers[i].ToString(), 0.012f, new Color(0.95f, 0.92f, 0.8f), 60, Quaternion.Euler(90f, 0f, 0f));
             int k = i;
-            props.Add((crate, "Look at the crate", who =>
+            AddProp(crate, "Look at the crate", who =>
             {
                 seen[k] = true;
                 ClueCloseUp.Show(crate, who, $"CRATE No. {numbers[k]}", new[] { $"Stencilled on every side: {numbers[k]}." });
-            }));
+            });
             // Walking right up to one counts as reading it too.
             var watch = crate.gameObject.AddComponent<SeenWhenNear>();
             watch.onSeen = () => seen[k] = true;
@@ -278,11 +407,11 @@ public class SideJobs : MonoBehaviour
         job.Steps = new System.Func<string>[] { () => $"Find 3 numbered crates  {Seen()}/3", () => "Add them up · locker", () => "Opened" };
         job.Step = () => job.Done ? 2 : Seen() >= 3 ? 1 : 0;
         jobs.Add(job);
-        props.Add((locker, "Open the locker", who =>
+        AddProp(locker, "Open the locker", who =>
         {
             if (job.Done) { ClueCloseUp.Show(locker, who, job.RewardTitle, job.RewardLines); return; }
             CodeLock.Open("CARGO LOCKER", job.Code, locker, who, () => Solved(job, who));
-        }));
+        });
     }
 
     void BuildLamp()
@@ -328,11 +457,11 @@ public class SideJobs : MonoBehaviour
         var watch = box.gameObject.AddComponent<SeenWhenNear>();
         watch.range = 3f;
         watch.onSeen = () => nearBox = true;
-        props.Add((box, "Use the signal box", who =>
+        AddProp(box, "Use the signal box", who =>
         {
             if (job.Done) { ClueCloseUp.Show(box, who, job.RewardTitle, job.RewardLines); return; }
             CodeLock.Open("SIGNAL BOX", job.Code, box, who, () => Solved(job, who));
-        }));
+        });
     }
 
     /// <summary>The lamp blinks its code while its job is on offer: 3 groups of 1-4 flashes, then a long rest.</summary>
@@ -380,7 +509,7 @@ public class SideJobs : MonoBehaviour
             if (Physics.CheckBox(floor + Vector3.up * (size.y * 0.5f + 0.08f), half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)) continue;
             bool clear = true;
             foreach (var s in StationRegistry.All) if (Flat(s.Position - floor) < 2.6f) { clear = false; break; }
-            foreach (var t in taken) if (Flat(t - floor) < 2.2f) { clear = false; break; }
+            foreach (var t in taken) if (Mathf.Abs(t.y - floor.y) < 1.6f && Flat(t - floor) < 2.2f) { clear = false; break; }
             if (!clear) continue;
             taken.Add(floor);
             return floor;
@@ -389,33 +518,13 @@ public class SideJobs : MonoBehaviour
         return null;
     }
 
-    /// <summary>A side wall between z0 and z1, at eye height, for something hung on it.</summary>
-    bool WallSpot(float z0, float z1, out Vector3 point, out Vector3 normal)
-    {
-        for (int i = 0; i < 40; i++)
-        {
-            float z = Mathf.Lerp(z0, z1, (float)rnd.NextDouble());
-            float side = rnd.Next(2) == 0 ? -1f : 1f;
-            var from = new Vector3(0f, 1.55f, z);
-            if (!Physics.Raycast(from, new Vector3(side, 0f, 0f), out var hit, 8f, ~0, QueryTriggerInteraction.Ignore)) continue;
-            if (hit.distance < 3f || hit.collider.bounds.size.y < 2f || Mathf.Abs(hit.normal.x) < 0.9f) continue;
-            point = hit.point;
-            normal = hit.normal;
-            taken.Add(new Vector3(point.x, 0f, point.z));
-            return true;
-        }
-        point = normal = Vector3.zero;
-        Debug.LogWarning("[SideJobs] No wall for the plaque.");
-        return false;
-    }
-
     // ---------- Building bits ----------
 
     /// <summary>A solid prop standing on the deck, facing the ship's centreline, that crew walk round.</summary>
     Transform Prop(string name, Vector3 floor, Vector3 size, Color color)
     {
         var root = new GameObject(name).transform;
-        root.SetParent(transform, false);
+        root.SetParent(placedProps, false);
         var face = new Vector3(-floor.x, 0f, 0f);
         root.SetPositionAndRotation(floor, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? -face.normalized : Vector3.back));
         Block(root, new Vector3(0f, size.y * 0.5f, 0f), size, color, true);
@@ -531,7 +640,8 @@ public class SideJobs : MonoBehaviour
         {
             if (seen) return;
             foreach (var c in CrewRegistry.All)
-                if (!c.IsBot && c is Component comp && Flat(comp.transform.position - transform.position) < range)
+                if (!c.IsBot && c is Component comp && Mathf.Abs(comp.transform.position.y - transform.position.y) <= 1.4f
+                    && Flat(comp.transform.position - transform.position) < range)
                 {
                     seen = true;
                     onSeen?.Invoke();

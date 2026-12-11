@@ -332,6 +332,15 @@ public static class CaptainScript
         "MSG 3. Saw much heavy pack ice and great number large icebergs, also field ice. Weather good, clear.",
     };
 
+    // ---------- Purser's records ----------
+    public const string MysteryStairs = "I'm told you've found the stairs, {seat}. The Purser likes to know who visits.";
+    public const string MysteryFiling = "The dispatch tray was reported open. Some mail is private for very good reasons.";
+    public const string MysteryStoker = "If you want to know something, ask me directly. I'll tell you what you need to know.";
+    public const string MysteryAlarm = "That's the Purser's alarm. Whoever is working that dial, leave it alone.";
+    public const string MysteryEarly = "That bell wasn't due to ring. Leave the papers exactly where you found them.";
+    public const string MysteryOpened = "The Purser's bell. Put the statement back. The rest of you, carry on.";
+    public const string MysteryDuty = "A job done and reported. I hope you'll be that precise when they ask about tonight.";
+
     // ---------- Part 3: the final speech (serious) ----------
     // The confession. Two versions, the same up to his way out. CaptainDirector picks one when the last order is done,
     // from how the voyage has gone: MonologueLost when it's going badly for the crew (Ship Safety under 35, or the
