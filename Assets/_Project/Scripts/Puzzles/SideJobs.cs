@@ -268,18 +268,23 @@ public partial class SideJobs : MonoBehaviour
         letter.SetParent(placedProps, false);
         letter.SetPositionAndRotation(records.transform.TransformPoint(new Vector3(4.7f, RecordsDeck.Floor + 1.017f, 51.52f)),
             records.transform.rotation * Quaternion.Euler(0f, 12f, 0f));
-        Block(letter, Vector3.zero, new Vector3(0.37f, 0.012f, 0.24f), new Color(0.93f, 0.86f, 0.72f), false);
+        const string title = "LETTER TO THE PURSER";
+        var lines = new[]
+        {
+            "I don't know where to wait.",
+            "You crossed out Grey Cove twice.",
+            "Please write when you get in.",
+        };
+        var sheet = new Vector3(0.37f, 0.012f, 0.24f);
+        Block(letter, Vector3.zero, sheet, new Color(0.93f, 0.86f, 0.72f), false);
+        ClueCloseUp.PrintOnPaper(letter, Vector3.up * (sheet.y * 0.5f + 0.001f), Quaternion.Euler(90f, 0f, 0f),
+            new Vector2(sheet.x, sheet.z), title, string.Join("\n", lines), UiTheme.Load()?.italic);
         foreach (var child in letter.GetComponentsInChildren<Transform>(true))
             child.gameObject.layer = LayerMask.NameToLayer(RecordsDeck.ViewLayer);
         AddProp(letter, "Read the letter", who =>
         {
             bool focus = GameplayCameraRig.Instance == null || !GameplayCameraRig.Instance.SharedOverview;
-            ClueCloseUp.Show(letter, who, "LETTER TO THE PURSER", new[]
-            {
-                "I don't know where to wait.",
-                "You crossed out Grey Cove twice.",
-                "Please write when you get in.",
-            }, focus);
+            ClueCloseUp.Show(letter, who, title, lines, focus);
         }, available: who => records.Upstairs(who.transform.position));
     }
 
