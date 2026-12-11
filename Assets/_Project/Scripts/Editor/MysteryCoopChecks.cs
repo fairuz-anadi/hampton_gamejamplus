@@ -13,12 +13,14 @@ using UnityEngine.UI;
 public static class MysteryCoopChecks
 {
     static Keyboard keyboard;
+    static Mouse mouse;
     static Gamepad[] pads;
     static int crewCount, phase, nextFrame, padKey;
+    static Vector2 pointer;
     static readonly Queue<Action> presses = new Queue<Action>();
     static double deadline, openedAt;
     static float acceptInputsAt;
-    static bool oldEnabled, released, reacting, readingSoloCounter;
+    static bool oldEnabled, released, reacting, readingSoloCounter, useMouse;
     static EnterPlayModeOptions oldOptions;
     static InputSettings.BackgroundBehavior oldBackground;
     static InputSettings.EditorInputBehaviorInPlayMode oldEditorInput;
@@ -32,7 +34,9 @@ public static class MysteryCoopChecks
         int choice = Array.IndexOf(flags, "-mysteryCrew");
         crewCount = choice >= 0 && choice + 1 < flags.Length && int.TryParse(flags[choice + 1], out int count)
             ? Mathf.Clamp(count, 1, 3) : 2;
+        useMouse = crewCount == 1 && flags.Contains("-mysteryMouse");
         phase = nextFrame = padKey = 0;
+        pointer = Vector2.zero;
         presses.Clear();
         released = reacting = readingSoloCounter = false;
         keyboard = null;
@@ -77,6 +81,7 @@ public static class MysteryCoopChecks
     {
         PlayerSlots.Clear();
         keyboard = InputSystem.AddDevice<Keyboard>("MysteryKeyboard");
+        mouse = InputSystem.AddDevice<Mouse>("MysteryMouse");
         Require(PlayerSlots.Join(keyboard), "Could not join the keyboard seat.");
         pads = new Gamepad[crewCount - 1];
         for (int i = 0; i < pads.Length; i++)
@@ -169,6 +174,7 @@ public static class MysteryCoopChecks
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit9, Key.Enter));
             if (pads.Length == 2)
                 InputSystem.QueueStateEvent(pads[1], new GamepadState().WithButton(GamepadButton.South));
+            MousePress("9");
             }
         Advance(6, 5);
     }
@@ -188,7 +194,7 @@ public static class MysteryCoopChecks
         QueueKey("Enter");
         presses.Enqueue(() => Require(run.PasswordAttempts == 0 && Readout() == "1–––",
             "An incomplete keypad entry counted as an attempt."));
-        if (crewCount == 1) presses.Enqueue(() => KeyPress(Key.Backspace));
+        if (crewCount == 1 && !useMouse) presses.Enqueue(() => KeyPress(Key.Backspace));
         else QueueKey("Clear");
         presses.Enqueue(() => Require(Readout() == "––––", "The keypad did not clear the entry."));
         for (int attempt = 1; attempt <= 3; attempt++)
@@ -230,6 +236,11 @@ public static class MysteryCoopChecks
 
     static void QueueKey(string label)
     {
+        if (useMouse)
+        {
+            presses.Enqueue(() => MousePress(label));
+            return;
+        }
         if (crewCount == 1)
         {
             presses.Enqueue(() => KeyPress(label switch { "Enter" => Key.Enter, "0" => Key.Numpad0, _ => Enum.Parse<Key>("Digit" + label) }));
@@ -292,9 +303,17 @@ public static class MysteryCoopChecks
 
     static void KeyPress(Key key) => InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
 
+    static void MousePress(string key)
+    {
+        var rect = GameObject.Find("Key " + key).GetComponent<RectTransform>();
+        pointer = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+        InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Left));
+    }
+
     static void Release()
     {
         InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+        InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
         foreach (var pad in pads) InputSystem.QueueStateEvent(pad, new GamepadState());
     }
 
@@ -317,7 +336,7 @@ public static class MysteryCoopChecks
         EditorSettings.enterPlayModeOptions = oldOptions;
         InputSystem.settings.backgroundBehavior = oldBackground;
         InputSystem.settings.editorInputBehaviorInPlayMode = oldEditorInput;
-        if (failure == null) Debug.Log($"[MysteryCoopChecks] PASS with {crewCount} seat(s): clue input, floor views, {(crewCount == 1 ? "keyboard" : "controller")} keypad, alarm and Captain.");
+        if (failure == null) Debug.Log($"[MysteryCoopChecks] PASS with {crewCount} seat(s): clue input, floor views, {(useMouse ? "mouse" : crewCount == 1 ? "keyboard" : "controller")} keypad, alarm and Captain.");
         else Debug.LogError($"[MysteryCoopChecks] {crewCount} seat(s), step {phase}: {failure}");
         if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
         EditorApplication.delayCall += () => EditorApplication.Exit(failure == null ? 0 : 1);
