@@ -79,6 +79,44 @@ public class ClueCloseUp : MonoBehaviour
     public static bool IsOpenFor(ICrewActor actor) => IsOpen || (actor != null
         && seatNotes.TryGetValue(actor.Seat, out var note) && note != null && note.target != null);
 
+    /// <summary>Prints a readable face onto a physical sheet. The canvas faces local -Z.</summary>
+    internal static Text PrintOnPaper(Transform paper, Vector3 face, Quaternion rotation, Vector2 metres,
+        string title, string lines, Font bodyFont = null)
+    {
+        const float unitsPerMetre = 2000f;
+        var canvas = new GameObject("Printed Ink", typeof(RectTransform), typeof(Canvas)).GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        var page = (RectTransform)canvas.transform;
+        page.SetParent(paper, false);
+        page.localPosition = face;
+        page.localRotation = rotation;
+        page.localScale = Vector3.one / unitsPerMetre;
+        page.sizeDelta = metres * unitsPerMetre;
+
+        var theme = UiTheme.Load();
+        var serif = theme?.body ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var stamp = new Color(0.35f, 0.15f, 0.10f);
+        float width = page.sizeDelta.x - 84f;
+        float top = page.sizeDelta.y * 0.5f - 34f;
+        float bodyHeight = page.sizeDelta.y - 153f;
+        var heading = Label(page, serif, 37, stamp, new Vector2(0f, top - 24f), new Vector2(width, 48f), TextAnchor.MiddleLeft);
+        heading.name = "Heading";
+        heading.text = title;
+        Box(page, stamp, new Vector2(0f, top - 56f), new Vector2(width, 3f));
+
+        int bodySize = bodyFont != null && bodyFont == theme?.typewriter ? 45 : 52;
+        var body = Label(page, bodyFont ?? serif, bodySize, new Color(0.16f, 0.10f, 0.07f),
+            new Vector2(0f, top - 78f - bodyHeight * 0.5f), new Vector2(width, bodyHeight), TextAnchor.UpperLeft);
+        body.name = "Body";
+        body.text = lines;
+        body.supportRichText = false;
+        body.resizeTextForBestFit = true;
+        body.resizeTextMinSize = 32;
+        body.resizeTextMaxSize = bodySize;
+        body.verticalOverflow = VerticalWrapMode.Truncate;
+        return body;
+    }
+
     /// <summary>
     /// Re-dresses a bottle as the Captain's: replaces its renderers' look with the clear, empty, sealed bottle from
     /// Resources/CaptainSet (the same one the close-up shows), standing where the old one stood.
