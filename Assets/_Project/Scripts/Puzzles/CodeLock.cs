@@ -3,9 +3,8 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// A number lock on screen: a row of dials for a side job's code (SideJobs). Keyboard: type the digits (top row or
-/// numpad), Backspace to go back, Enter or E to try. Controller: D-pad left/right picks a dial, up/down turns it, A tries. Walking away
-/// closes it. A wrong code shakes red; the right one turns green and calls back. Never pauses the game. Owner: Anadi.
+/// The safe uses a clickable keypad. The other side jobs use dials. Both read the current player's keyboard or
+/// controller, close on walking away, and validate through the same submit callback without pausing the voyage.
 /// </summary>
 public class CodeLock : MonoBehaviour
 {
@@ -15,6 +14,11 @@ public class CodeLock : MonoBehaviour
     static readonly Color Brass = new Color(0.86f, 0.68f, 0.34f);
     static readonly Color Green = new Color(0.2f, 0.6f, 0.28f);
     static readonly Color Red = new Color(0.86f, 0.3f, 0.26f);
+    static readonly Color Enamel = new Color(0.15f, 0.19f, 0.20f);
+    static readonly Color KeyFace = new Color(0.22f, 0.25f, 0.24f);
+    static readonly Color Display = new Color(0.075f, 0.10f, 0.10f);
+    static readonly string[] KeyLabels = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Enter", "Close" };
+    const int ClearKey = 9, ZeroKey = 10, EnterKey = 11, CloseKey = 12, KeyColumns = 3;
 
     public static bool IsOpen => instance != null && instance.open;
     public static bool TakesFocus => IsOpen && instance.focusHud;
@@ -26,9 +30,11 @@ public class CodeLock : MonoBehaviour
 
     bool open;
     bool focusHud;
-    string title;
+    bool keypad, pointerAllowed, padOwner;
     int[] digits;
     int sel;
+    int selectedKey, hoveredKey, mouseDownKey, pressedKey;
+    float keyReleaseAt;
     Transform at;
     Component who;
     System.Action onSolved;
@@ -42,19 +48,22 @@ public class CodeLock : MonoBehaviour
     Text titleText, hintText, feedText;
     Text[] dialText;
     Image[] dialBack;
+    Image[] keypadKeys;
+    Image statusLamp;
 
     /// <summary>Opens a self-contained lock for its current player.</summary>
     public static void Open(string title, string code, Transform where, Component who, System.Action solved)
         => Open(title, code.Length, where, who, tried => tried == code, solved);
 
-    /// <summary>Submit records the outcome immediately. Solved handles presentation after the dial feedback.</summary>
+    /// <summary>Submit records the outcome immediately. Solved handles presentation after the lock feedback.</summary>
     public static void Open(string title, int count, Transform where, Component who, System.Func<string, bool> submit,
-        System.Action solved, System.Func<bool> ownerCanReach = null, bool focusHud = true, string crewNotes = null)
+        System.Action solved, System.Func<bool> ownerCanReach = null, bool focusHud = true, string crewNotes = null,
+        bool useKeypad = false)
     {
         if (IsOpen) return;
         if (instance == null) instance = new GameObject("[CodeLock]").AddComponent<CodeLock>();
         instance.focusHud = focusHud;
-        instance.Show(title, count, where, who, submit, solved, ownerCanReach, crewNotes);
+        instance.Show(title, count, where, who, submit, solved, ownerCanReach, crewNotes, useKeypad);
     }
 
     public static void Close() { if (instance != null) instance.open = false; }
@@ -62,11 +71,18 @@ public class CodeLock : MonoBehaviour
     void OnDestroy() { if (instance == this) instance = null; }
 
     void Show(string t, int count, Transform where, Component player, System.Func<string, bool> tryPassword,
-        System.Action solved, System.Func<bool> canReach, string crewNotes)
+        System.Action solved, System.Func<bool> canReach, string crewNotes, bool useKeypad)
     {
-        if (root == null) Build(count);
-        if (dialText.Length != count) { Destroy(root.parent.gameObject); root = null; Build(count); }
-        title = t;
+        if (root == null || dialText.Length != count || keypad != useKeypad)
+        {
+            if (root != null)
+            {
+                root.gameObject.SetActive(false);
+                Destroy(root.parent.gameObject);
+            }
+            keypad = useKeypad;
+            Build(count);
+        }
         at = where;
         who = player;
         submit = tryPassword;
@@ -74,16 +90,24 @@ public class CodeLock : MonoBehaviour
         ownerCanReach = canReach;
         digits = new int[count];
         sel = 0;
+        if (keypad) System.Array.Fill(digits, -1);
+        selectedKey = 0;
+        hoveredKey = mouseDownKey = pressedKey = -1;
         shake = 0f;
         solvedAt = -1f;
         open = true;
         openedAt = Time.unscaledTime;
         wasHeld = true; // the E that opened it mustn't also try the code
-        titleText.text = title;
+        titleText.text = t;
         feedText.text = "";
-        bool pad = who != null && who.TryGetComponent(out PlayerInput input) && input.currentControlScheme == "Gamepad";
-        hintText.text = pad ? "D-pad to set the dials  ·  A to try" : "Type the code  ·  Enter to try  ·  walk away to close";
+        padOwner = who != null && who.TryGetComponent(out PlayerInput input) && input.currentControlScheme == "Gamepad";
+        pointerAllowed = focusHud || !padOwner;
+        hintText.text = keypad
+            ? padOwner ? "D-pad to move  ·  A to press  ·  Walk away to close"
+                : "Click or type the numbers  ·  Enter to try"
+            : padOwner ? "D-pad to set the dials  ·  A to try" : "Type the code  ·  Enter to try  ·  walk away to close";
         if (!string.IsNullOrEmpty(crewNotes)) hintText.text += "\n" + crewNotes;
+        Draw();
     }
 
     void Update()
@@ -120,7 +144,8 @@ public class CodeLock : MonoBehaviour
         bool held = src != null && src.InteractHeld;
         bool interact = held && !wasHeld && Time.unscaledTime - openedAt > 0.2f;
         wasHeld = held;
-        ReadDials(kb, pad, interact);
+        if (keypad) ReadKeypad(kb, pad, interact);
+        else ReadDials(kb, pad, interact);
         Draw();
     }
 
@@ -144,6 +169,79 @@ public class CodeLock : MonoBehaviour
             if (pad.dpad.down.wasPressedThisFrame) digits[sel] = (digits[sel] + 9) % 10;
         }
         if (submitted || interact) Try();
+    }
+
+    void ReadKeypad(Keyboard kb, Gamepad pad, bool interact)
+    {
+        var mouse = pointerAllowed ? Mouse.current : null;
+        hoveredKey = -1;
+        if (mouse != null)
+        {
+            Vector2 position = mouse.position.ReadValue();
+            for (int i = 0; i < keypadKeys.Length; i++)
+                if (RectTransformUtility.RectangleContainsScreenPoint(keypadKeys[i].rectTransform, position, null))
+                {
+                    hoveredKey = i;
+                    break;
+                }
+            if (mouse.leftButton.wasPressedThisFrame) mouseDownKey = hoveredKey;
+            if (mouse.leftButton.wasReleasedThisFrame)
+            {
+                int pressed = mouseDownKey;
+                mouseDownKey = -1;
+                if (pressed >= 0 && pressed == hoveredKey)
+                {
+                    PressKey(pressed);
+                    return;
+                }
+            }
+        }
+        if (kb != null)
+        {
+            for (int d = 0; d <= 9; d++)
+                if (kb[TopRow[d]].wasPressedThisFrame || kb[Numpad[d]].wasPressedThisFrame)
+                    PressKey(d == 0 ? ZeroKey : d - 1);
+            if (kb.backspaceKey.wasPressedThisFrame && sel > 0)
+            {
+                digits[--sel] = -1;
+                feedText.text = "";
+            }
+            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || interact)
+                PressKey(EnterKey);
+        }
+        if (pad == null) return;
+        int row = selectedKey / KeyColumns;
+        int col = selectedKey % KeyColumns;
+        if (pad.dpad.left.wasPressedThisFrame) col--;
+        if (pad.dpad.right.wasPressedThisFrame) col++;
+        if (pad.dpad.up.wasPressedThisFrame) row--;
+        if (pad.dpad.down.wasPressedThisFrame) row++;
+        selectedKey = Mathf.Clamp(row, 0, 3) * KeyColumns + Mathf.Clamp(col, 0, 2);
+        if (interact && solvedAt < 0f) PressKey(selectedKey);
+    }
+
+    void PressKey(int key)
+    {
+        pressedKey = key;
+        keyReleaseAt = Time.unscaledTime + 0.14f;
+        if (key == CloseKey) { Close(); return; }
+        if (key == EnterKey)
+        {
+            if (sel == digits.Length) Try();
+            else
+            {
+                feedText.text = $"Enter all {digits.Length} digits.";
+                feedText.color = Brass;
+            }
+            return;
+        }
+        if (key == ClearKey || sel == digits.Length)
+        {
+            System.Array.Fill(digits, -1);
+            sel = 0;
+        }
+        if (key != ClearKey) digits[sel++] = key == ZeroKey ? 0 : key + 1;
+        feedText.text = "";
     }
 
     void Try()
@@ -174,14 +272,23 @@ public class CodeLock : MonoBehaviour
     void Draw()
     {
         shake = Mathf.MoveTowards(shake, 0f, Time.unscaledDeltaTime * 3f);
-        root.anchoredPosition = new Vector2(Mathf.Sin(Time.unscaledTime * 60f) * 14f * shake, 40f);
+        root.anchoredPosition = new Vector2(Mathf.Sin(Time.unscaledTime * 60f) * 14f * shake, keypad ? 0f : 40f);
         bool solved = solvedAt > 0f;
         for (int i = 0; i < digits.Length; i++)
         {
-            dialText[i].text = digits[i].ToString();
+            dialText[i].text = digits[i] < 0 ? "–" : digits[i].ToString();
             bool on = i == sel && !solved;
             dialBack[i].color = solved ? Green : shake > 0.01f ? Color.Lerp(Ink, Red, shake) : on ? Brass : Ink;
-            dialText[i].color = Paper;
+            dialText[i].color = keypad && on && shake <= 0.01f ? Ink : Paper;
+        }
+        if (!keypad) return;
+        statusLamp.color = solved ? Green : shake > 0.01f ? Red : Brass;
+        for (int i = 0; i < keypadKeys.Length; i++)
+        {
+            bool pressed = i == mouseDownKey && i == hoveredKey || i == pressedKey && Time.unscaledTime < keyReleaseAt;
+            bool highlighted = i == hoveredKey || padOwner && i == selectedKey;
+            Color idle = i == EnterKey ? new Color(0.40f, 0.28f, 0.13f) : KeyFace;
+            keypadKeys[i].color = pressed ? new Color(0.54f, 0.36f, 0.16f) : highlighted ? Color.Lerp(idle, Brass, 0.38f) : idle;
         }
     }
 
@@ -208,10 +315,15 @@ public class CodeLock : MonoBehaviour
         root = new GameObject("Lock", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
         root.SetParent(canvas.transform, false);
         root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
-        root.sizeDelta = new Vector2(width, 300f);
         group = root.GetComponent<CanvasGroup>();
         group.alpha = 0f;
         group.blocksRaycasts = false;
+        if (keypad)
+        {
+            BuildKeypad(count, titleFont, bodyFont, theme?.typewriter ?? bodyFont);
+            return;
+        }
+        root.sizeDelta = new Vector2(width, 300f);
         Stretch(UiShapes.Panel(root, "Edge", Brass), -3f);
         Stretch(UiShapes.Panel(root, "Back", Paper), 0f);
 
@@ -221,6 +333,42 @@ public class CodeLock : MonoBehaviour
         hintText = Label(root, bodyFont, 19, Dim, new Vector2(0f, -243f), new Vector2(width - 40f, 49f));
     }
 
+    void BuildKeypad(int count, Font titleFont, Font bodyFont, Font numberFont)
+    {
+        const float slotWidth = 68f, slotGap = 10f;
+        float displayWidth = Mathf.Max(346f, count * slotWidth + (count - 1) * slotGap + 24f);
+        root.sizeDelta = new Vector2(Mathf.Max(430f, displayWidth + 48f), 640f);
+        Stretch(UiShapes.Panel(root, "Shadow", new Color(0f, 0f, 0f, 0.48f), true), -12f);
+        Stretch(UiShapes.Panel(root, "Brass rim", new Color(0.57f, 0.42f, 0.22f)), 0f);
+        Stretch(UiShapes.Panel(root, "Enamel faceplate", Enamel), 4f);
+        Label(root, titleFont, 38, Paper, new Vector2(-35f, -24f), new Vector2(300f, 45f)).text = "Purser's Safe";
+        titleText = Label(root, bodyFont, 22, Brass, new Vector2(0f, -76f), new Vector2(370f, 34f));
+        Place(UiShapes.Panel(root, "Display", Display).rectTransform, 0f, -119f, displayWidth, 84f);
+        BuildDigits(count, numberFont, slotWidth, 58f, slotGap, -132f, 43);
+        statusLamp = UiShapes.Panel(root, "Status lamp", Brass);
+        Place(statusLamp.rectTransform, 0f, -212f, 30f, 5f);
+
+        keypadKeys = new Image[KeyLabels.Length];
+        for (int i = 0; i <= EnterKey; i++)
+            BuildKey(i, (i % KeyColumns - 1) * 117f, -231f - i / KeyColumns * 73f, 108f, 64f,
+                i == ClearKey || i == EnterKey ? bodyFont : numberFont);
+        BuildKey(CloseKey, 152f, -29f, 78f, 36f, bodyFont);
+        feedText = Label(root, bodyFont, 25, Red, new Vector2(0f, -526f), new Vector2(380f, 35f));
+        hintText = Label(root, bodyFont, 20, UiTheme.DimCream, new Vector2(0f, -569f), new Vector2(392f, 54f));
+    }
+
+    void BuildKey(int key, float x, float top, float w, float h, Font font)
+    {
+        var rim = UiShapes.Panel(root, "Key " + KeyLabels[key], new Color(0.55f, 0.45f, 0.30f));
+        Place(rim.rectTransform, x, top, w, h);
+        var face = UiShapes.Panel(rim.rectTransform, "Face", KeyFace);
+        Stretch(face, 2f);
+        keypadKeys[key] = face;
+        var label = Label(face.rectTransform, font, key == CloseKey ? 20 : key == ClearKey || key == EnterKey ? 25 : 35,
+            Paper, Vector2.zero, new Vector2(w - 4f, h - 4f));
+        label.text = KeyLabels[key];
+    }
+
     void BuildDigits(int count, Font font, float dialW, float height, float gap, float top, int textSize)
     {
         dialText = new Text[count];
@@ -228,7 +376,7 @@ public class CodeLock : MonoBehaviour
         float x0 = -(count * dialW + (count - 1) * gap) * 0.5f + dialW * 0.5f;
         for (int i = 0; i < count; i++)
         {
-            var back = UiShapes.Panel(root, "Dial", Ink);
+            var back = UiShapes.Panel(root, keypad ? "Digit " + (i + 1) : "Dial", Ink);
             var r = back.rectTransform;
             Place(r, x0 + i * (dialW + gap), top, dialW, height);
             dialBack[i] = back;
