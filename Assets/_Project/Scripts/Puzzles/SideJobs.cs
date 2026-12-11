@@ -330,7 +330,9 @@ public partial class SideJobs : MonoBehaviour
         document.SetParent(placedProps, false);
         document.SetPositionAndRotation(site.Position, site.Rotation);
         Block(document, Vector3.zero, MysteryPlacement.DocumentSize, new Color(0.37f, 0.25f, 0.15f), false);
-        Block(document, new Vector3(0f, 0.035f, -0.028f), new Vector3(0.35f, 0.23f, 0.012f), new Color(0.94f, 0.86f, 0.68f), false);
+        var sheet = new Vector3(0.35f, 0.23f, 0.012f);
+        var sheetCentre = new Vector3(0f, 0.035f, -0.028f);
+        Block(document, sheetCentre, sheet, new Color(0.94f, 0.86f, 0.68f), false);
 
         var (title, lines) = site.Kind switch
         {
@@ -338,6 +340,9 @@ public partial class SideJobs : MonoBehaviour
             MysteryPoint.CompanyCountersign => ("WIRELESS COUNTERFOIL", new[] { $"Company countersign {run.CompanyCountersign}.", "Private traffic. Purser's copy." }),
             _ => ("CLERK'S CARBON", new[] { $"Route register {run.RouteRegister}.", $"Countersign {run.CompanyCountersign}.", "Keep a copy off the bridge." }),
         };
+        ClueCloseUp.PrintOnPaper(document, sheetCentre + Vector3.back * (sheet.z * 0.5f + 0.001f), Quaternion.identity,
+            new Vector2(sheet.x, sheet.y), title, string.Join("\n", lines),
+            site.Kind == MysteryPoint.CompanyCountersign ? UiTheme.Load()?.typewriter : null);
         AddProp(document, "Read the filing", who =>
         {
             var actor = who.GetComponent<ICrewActor>();
