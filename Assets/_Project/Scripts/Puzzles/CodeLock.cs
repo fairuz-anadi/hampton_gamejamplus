@@ -206,6 +206,7 @@ public class CodeLock : MonoBehaviour
             {
                 digits[--sel] = -1;
                 feedText.text = "";
+                shake = 0f;
             }
             if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || interact)
                 PressKey(EnterKey);
@@ -225,6 +226,7 @@ public class CodeLock : MonoBehaviour
     {
         pressedKey = key;
         keyReleaseAt = Time.unscaledTime + 0.14f;
+        Sting(UiStingers.Neutral, 0.22f);
         if (key == CloseKey) { Close(); return; }
         if (key == EnterKey)
         {
@@ -243,6 +245,7 @@ public class CodeLock : MonoBehaviour
         }
         if (key != ClearKey) digits[sel++] = key == ZeroKey ? 0 : key + 1;
         feedText.text = "";
+        shake = 0f;
     }
 
     void Try()
