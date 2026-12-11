@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -24,14 +25,19 @@ public class ClueCloseUp : MonoBehaviour
 
     /// <summary>A close-up is on screen.</summary>
     public static bool IsOpen => instance != null && instance.target != null;
+    public static bool TakesFocus => IsOpen && instance.focusCamera;
 
     static ClueCloseUp instance;
+    static readonly Dictionary<int, ClueCloseUp> seatNotes = new Dictionary<int, ClueCloseUp>();
+    int privateSeat;
+    float startingHeight;
     Transform target;
     Component viewer;
     IInteractSource source;
     bool wasHeld;
     float openedAt, openedAtReal, weight;
     bool closing;
+    bool focusCamera;
     float baseFov = -1f;
     bool fovTouched;
 
@@ -44,16 +50,71 @@ public class ClueCloseUp : MonoBehaviour
     /// <summary>Eases the camera in on the bottle and shows the note on the right.</summary>
     public static void ShowBottle(Transform bottle, Component player) => Show(bottle, player, BottleTitle, BottleLines);
 
-    public static void Show(Transform clue, Component player, string title, string[] lines)
+    public static void Show(Transform clue, Component player, string title, string[] lines, bool focusCamera = true)
     {
         if (clue == null) return;
+        var actor = player != null ? player.GetComponent<ICrewActor>() : null;
+        if (!focusCamera && actor != null)
+        {
+            if (!seatNotes.TryGetValue(actor.Seat, out var seatNote) || seatNote == null)
+            {
+                seatNote = new GameObject($"[ClueCloseUp {actor.Seat}]").AddComponent<ClueCloseUp>();
+                seatNote.privateSeat = actor.Seat;
+                seatNotes[actor.Seat] = seatNote;
+            }
+            seatNote.Open(clue, player, title, lines, false);
+            return;
+        }
         if (instance == null) instance = new GameObject("[ClueCloseUp]").AddComponent<ClueCloseUp>();
-        instance.Open(clue, player, title, lines);
+        instance.Open(clue, player, title, lines, focusCamera);
     }
 
     public static void Hide()
     {
         if (instance != null) instance.closing = true;
+        foreach (var note in seatNotes.Values)
+            if (note != null) note.closing = true;
+    }
+
+    public static bool IsOpenFor(ICrewActor actor) => IsOpen || (actor != null
+        && seatNotes.TryGetValue(actor.Seat, out var note) && note != null && note.target != null);
+
+    /// <summary>Prints a readable face onto a physical sheet. The canvas faces local -Z.</summary>
+    internal static Text PrintOnPaper(Transform paper, Vector3 face, Quaternion rotation, Vector2 metres,
+        string title, string lines, Font bodyFont = null)
+    {
+        const float unitsPerMetre = 2000f;
+        var canvas = new GameObject("Printed Ink", typeof(RectTransform), typeof(Canvas)).GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        var page = (RectTransform)canvas.transform;
+        page.SetParent(paper, false);
+        page.localPosition = face;
+        page.localRotation = rotation;
+        page.localScale = Vector3.one / unitsPerMetre;
+        page.sizeDelta = metres * unitsPerMetre;
+
+        var theme = UiTheme.Load();
+        var serif = theme?.body ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var stamp = new Color(0.35f, 0.15f, 0.10f);
+        float width = page.sizeDelta.x - 84f;
+        float top = page.sizeDelta.y * 0.5f - 34f;
+        float bodyHeight = page.sizeDelta.y - 153f;
+        var heading = Label(page, serif, 37, stamp, new Vector2(0f, top - 24f), new Vector2(width, 48f), TextAnchor.MiddleLeft);
+        heading.name = "Heading";
+        heading.text = title;
+        Box(page, stamp, new Vector2(0f, top - 56f), new Vector2(width, 3f));
+
+        int bodySize = bodyFont != null && bodyFont == theme?.typewriter ? 45 : 52;
+        var body = Label(page, bodyFont ?? serif, bodySize, new Color(0.16f, 0.10f, 0.07f),
+            new Vector2(0f, top - 78f - bodyHeight * 0.5f), new Vector2(width, bodyHeight), TextAnchor.UpperLeft);
+        body.name = "Body";
+        body.text = lines;
+        body.supportRichText = false;
+        body.resizeTextForBestFit = true;
+        body.resizeTextMinSize = 32;
+        body.resizeTextMaxSize = bodySize;
+        body.verticalOverflow = VerticalWrapMode.Truncate;
+        return body;
     }
 
     /// <summary>
@@ -76,19 +137,21 @@ public class ClueCloseUp : MonoBehaviour
 
     // ---------- Close-up ----------
 
-    void Open(Transform clue, Component player, string title, string[] lines)
+    void Open(Transform clue, Component player, string title, string[] lines, bool shouldFocusCamera)
     {
         if (canvasRect == null) Build();
         // The player's own field of view, read before the close-up touches it, so it goes back exactly.
         if (!fovTouched && Camera.main != null) baseFov = Camera.main.fieldOfView;
+        focusCamera = shouldFocusCamera;
         target = clue;
         viewer = player;
+        startingHeight = player != null ? player.transform.position.y : clue.position.y;
         source = player != null ? player.GetComponent<IInteractSource>() : null;
         wasHeld = source != null && source.InteractHeld; // the press that opened it doesn't also close it
         openedAt = Time.time;
         openedAtReal = Time.unscaledTime;
         closing = false;
-        titleText.text = title;
+        titleText.text = privateSeat > 0 ? $"{CrewRegistry.SeatName(privateSeat)}  /  {title}" : title;
         bodyText.text = string.Join("\n", lines);
         // A dressed bottle turns its label to whoever picked it up.
         var look = clue.Find("BottleLook");
@@ -107,7 +170,8 @@ public class ClueCloseUp : MonoBehaviour
         if (held && !wasHeld && Time.time - openedAt > 0.3f) closing = true;
         wasHeld = held;
         if (Time.time - openedAt > holdSeconds) closing = true;
-        if (viewer != null && Flat(viewer.transform.position - target.position) > leaveRange) closing = true;
+        if (viewer != null && (Flat(viewer.transform.position - target.position) > leaveRange
+            || Mathf.Abs(viewer.transform.position.y - startingHeight) > 1.1f)) closing = true;
         var gm = GameManager.Instance;
         if (gm != null && (gm.State < GameState.Part1 || gm.State > GameState.Part3)) closing = true;
         if (PauseMenu.Instance != null && PauseMenu.Instance.IsPaused) closing = true;
@@ -116,7 +180,10 @@ public class ClueCloseUp : MonoBehaviour
         weight = Mathf.MoveTowards(weight, closing ? 0f : 1f, dt / blendSeconds);
         noteGroup.alpha = Mathf.MoveTowards(noteGroup.alpha, !closing && Time.unscaledTime - openedAtReal > 0.35f ? 1f : 0f, dt * 3.5f);
         // The note slides in from the right as it fades up, between the readout (top right) and the minimap.
-        note.anchoredPosition = new Vector2(-330f + 60f * (1f - noteGroup.alpha), 100f);
+        float slide = 60f * (1f - noteGroup.alpha);
+        note.anchoredPosition = privateSeat > 0
+            ? new Vector2(300f - slide, 230f - (privateSeat - 1) * 235f)
+            : new Vector2(-330f + slide, 100f);
         if (closing && weight <= 0f) { target = null; viewer = null; source = null; noteGroup.alpha = 0f; }
     }
 
@@ -124,7 +191,7 @@ public class ClueCloseUp : MonoBehaviour
     {
         var cam = Camera.main;
         if (cam == null) return;
-        if (target == null || weight <= 0f)
+        if (target == null || weight <= 0f || !focusCamera)
         {
             if (fovTouched) { cam.fieldOfView = baseFov; fovTouched = false; }
             return;
@@ -160,6 +227,7 @@ public class ClueCloseUp : MonoBehaviour
     void OnDestroy()
     {
         if (instance == this) instance = null;
+        if (privateSeat > 0 && seatNotes.TryGetValue(privateSeat, out var current) && current == this) seatNotes.Remove(privateSeat);
         if (canvasRect != null) Destroy(canvasRect.gameObject);
     }
 
@@ -192,7 +260,7 @@ public class ClueCloseUp : MonoBehaviour
         // A paper note on the right of the screen, like the crew's speech bubbles.
         note = new GameObject("Note", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
         note.SetParent(canvasRect, false);
-        note.anchorMin = note.anchorMax = new Vector2(1f, 0.5f);
+        note.anchorMin = note.anchorMax = new Vector2(privateSeat > 0 ? 0f : 1f, 0.5f);
         note.sizeDelta = new Vector2(520f, 230f);
         note.localRotation = Quaternion.Euler(0f, 0f, 1.2f);
         noteGroup = note.GetComponent<CanvasGroup>();
@@ -206,6 +274,10 @@ public class ClueCloseUp : MonoBehaviour
         titleText = Label(note, F(theme ? theme.body : null), 20, new Color(0.55f, 0.2f, 0.15f), new Vector2(-50f, 84f), new Vector2(380f, 28f), TextAnchor.MiddleLeft);
         bodyText = Label(note, F(theme ? theme.italic : null), 36, new Color(0.23f, 0.16f, 0.11f), new Vector2(0f, -18f), new Vector2(460f, 140f), TextAnchor.MiddleLeft);
         bodyText.lineSpacing = 1.1f;
+        bodyText.resizeTextForBestFit = true;
+        bodyText.resizeTextMinSize = 22;
+        bodyText.resizeTextMaxSize = 36;
+        bodyText.verticalOverflow = VerticalWrapMode.Truncate;
     }
 
     static Image Box(RectTransform parent, Color c, Vector2 pos, Vector2 size)

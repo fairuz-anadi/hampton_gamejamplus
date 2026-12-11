@@ -52,6 +52,7 @@ public static class RunRecord
     public static bool LifeboatStoreLocked;
     public static int StokerSeat;
     public static float RunStartTime;
+    public static VoyageMystery Mystery { get; internal set; }
 
     public static int IceWarningsDelivered;
     public static int IceWarningsLost;
@@ -79,6 +80,7 @@ public static class RunRecord
         LifeboatStoreLocked = false;
         StokerSeat = 0;
         RunStartTime = Time.time;
+        Mystery = null;
         IceWarningsDelivered = IceWarningsLost = IceWarningsHidden = 0;
         HasEnding = false;
         Ending = Ending.CaptainWins;
@@ -97,5 +99,5 @@ public static class RunRecord
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { Choices.Clear(); ImpactAngle = float.NaN; HasEnding = false; }
+    static void ResetStatics() { Choices.Clear(); ImpactAngle = float.NaN; HasEnding = false; Mystery = null; }
 }

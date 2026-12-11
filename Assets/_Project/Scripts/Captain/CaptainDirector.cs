@@ -71,6 +71,7 @@ public class CaptainDirector : MonoBehaviour
         public Priority priority;
         /// <summary>The ActiveOrder this line belongs to (its announcement or a prompt about it), or 0.</summary>
         public int orderId;
+        public bool mystery;
     }
 
     readonly List<Line> queue = new List<Line>(8);
@@ -78,6 +79,10 @@ public class CaptainDirector : MonoBehaviour
     Coroutine speaking;
     bool typing, skipPage, nextPage, pausedLastFrame, onLastPage;
     Line current;
+    Line pendingMystery;
+    MysterySignal pendingSignal;
+    float mysteryExpires, mysteryNextAt;
+    bool deferredDutyReaction;
     int nowFrame = -1, nowInserted;
 
     /// <summary>True while a text box is still typing out (Space would finish it); false while it's held on screen.</summary>
@@ -165,6 +170,8 @@ public class CaptainDirector : MonoBehaviour
     void OnEnable()
     {
         GameEvents.StateChanged += OnStateChanged;
+        GameEvents.VoyageStarted += ClearMysteryReactions;
+        GameEvents.MysteryNoticed += OnMysteryNoticed;
         GameEvents.PartChanged += OnPartChanged;
         GameEvents.TruthStarted += OnTruthStarted;
         GameEvents.OrderIssued += OnOrderIssued;
@@ -177,6 +184,8 @@ public class CaptainDirector : MonoBehaviour
     void OnDisable()
     {
         GameEvents.StateChanged -= OnStateChanged;
+        GameEvents.VoyageStarted -= ClearMysteryReactions;
+        GameEvents.MysteryNoticed -= OnMysteryNoticed;
         GameEvents.PartChanged -= OnPartChanged;
         GameEvents.TruthStarted -= OnTruthStarted;
         GameEvents.OrderIssued -= OnOrderIssued;
@@ -238,7 +247,7 @@ public class CaptainDirector : MonoBehaviour
         speakingText = null;
         typing = skipPage = nextPage = onLastPage = false;
         SetVisible("");
-        bool keep = cut.orderId == 0 || OrderOpen(cut.orderId);
+        bool keep = !cut.mystery && (cut.orderId == 0 || OrderOpen(cut.orderId));
         if (keep && !queue.Exists(l => l.text == cut.text)) queue.Insert(0, cut);
     }
 
@@ -276,10 +285,11 @@ public class CaptainDirector : MonoBehaviour
         if (mood > lastMood)
         {
             lastMood = mood;
+            if (speaking != null && current.mystery) Interrupt();
             Say(CaptainScript.MoodStart[Mathf.Clamp(mood, 0, CaptainScript.Moods - 1)], Priority.Order);
             return false;
         }
-        return queue.Count == 0 && (speaking == null || HoldingForOrder);
+        return queue.Count == 0 && (speaking == null || current.mystery || HoldingForOrder);
     }
 
     /// <summary>For other systems (e.g. the muster vote): the Captain says it now.</summary>
@@ -297,6 +307,7 @@ public class CaptainDirector : MonoBehaviour
     {
         typing = skipPage = nextPage = onLastPage = false;
         queue.Clear();
+        ClearMysteryReactions();
         speakingText = null;
         if (speaking != null) StopCoroutine(speaking);
         speaking = null;
@@ -304,6 +315,40 @@ public class CaptainDirector : MonoBehaviour
     }
 
     // ---------- Reactions ----------
+
+    void ClearMysteryReactions()
+    {
+        pendingMystery = default;
+        pendingSignal = MysterySignal.None;
+        mysteryNextAt = 0f;
+        deferredDutyReaction = false;
+        if (speaking != null && current.mystery) Interrupt();
+    }
+
+    void OnMysteryNoticed(MysterySignal signal, int seat)
+    {
+        if (saidLastWord || monologueStarted) return;
+        if (pendingSignal == MysterySignal.ArchiveOpened && Time.time < mysteryExpires)
+        {
+            deferredDutyReaction |= signal == MysterySignal.BackOnDuty;
+            return;
+        }
+        string text = signal switch
+        {
+            MysterySignal.StairWitnessed => Fill(CaptainScript.MysteryStairs, seat, null),
+            MysterySignal.FilingWitnessed => CaptainScript.MysteryFiling,
+            MysterySignal.StokerReported => CaptainScript.MysteryStoker,
+            MysterySignal.AlarmFailed => CaptainScript.MysteryAlarm,
+            MysterySignal.ArchiveOpened => GameManager.Instance != null && GameManager.Instance.Part == 1
+                ? CaptainScript.MysteryEarly : CaptainScript.MysteryOpened,
+            MysterySignal.BackOnDuty => CaptainScript.MysteryDuty,
+            _ => null,
+        };
+        if (text == null) return;
+        pendingMystery = new Line { text = text, priority = Priority.Chatter, mystery = true };
+        pendingSignal = signal;
+        mysteryExpires = Time.time + (signal == MysterySignal.ArchiveOpened ? 35f : 18f);
+    }
 
     void OnStateChanged(GameState s)
     {
@@ -474,6 +519,23 @@ public class CaptainDirector : MonoBehaviour
             speaking = StartCoroutine(Speak(current.text, current.priority));
         }
 
+        if (!paused && speaking == null && queue.Count == 0 && pendingSignal != MysterySignal.None)
+        {
+            if (Time.time > mysteryExpires) pendingSignal = MysterySignal.None;
+            else if (Time.time >= mysteryNextAt && !IntroCard.IsShowing && !PartCard.IsShowing && !CodeLock.IsOpen)
+            {
+                current = pendingMystery;
+                pendingSignal = MysterySignal.None;
+                if (deferredDutyReaction)
+                {
+                    deferredDutyReaction = false;
+                    OnMysteryNoticed(MysterySignal.BackOnDuty, 0);
+                }
+                mysteryNextAt = Time.time + 8f;
+                speaking = StartCoroutine(Speak(current.text, current.priority));
+            }
+        }
+
         if (Time.time >= nextAsideAt && speaking == null && queue.Count == 0)
         {
             nextAsideAt = Time.time + Random.Range(asideGap.x, asideGap.y);
@@ -617,7 +679,7 @@ public class CaptainDirector : MonoBehaviour
         nextPage = false;
         for (float t = 0f; ; t += Time.deltaTime)
         {
-            if (!WaitsForPlayers) { if (t >= seconds || nextPage) break; }
+            if (!WaitsForPlayers || current.mystery) { if (t >= seconds || nextPage) break; }
             else if (HoldingForOrder) nextPage = false; // stuck on the order: Space does nothing
             else if (nextPage) break;
             yield return null;

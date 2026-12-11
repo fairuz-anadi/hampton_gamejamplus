@@ -24,7 +24,7 @@ public class MiniMap : MonoBehaviour
     class StationGlyph { public RectTransform root; }
 
     [System.Serializable]
-    class CrewIcon { public RectTransform root; public Image dot; public RectTransform arrow; public Image ring; }
+    class CrewIcon { public RectTransform root; public Image dot; public RectTransform arrow; public Image ring; [System.NonSerialized] public Text deckNumber; }
 
     [System.Serializable]
     class IceIcon { public RectTransform root; public Image core; public Image glow; }
@@ -72,6 +72,7 @@ public class MiniMap : MonoBehaviour
     bool boundsReady;
     bool hiddenForState;
     Vector3 bridgeWorldPos;
+    Text stairsLabel;
     bool hasBridge;
     float[] iceFade;
     PingState[] pingStates;
@@ -115,6 +116,14 @@ public class MiniMap : MonoBehaviour
             FindBridgeMarker();
             FindRoomZones();
             FindStationGlyphs();
+            if (RecordsDeck.Instance != null)
+            {
+                stairsLabel = DeckLabel(rotatingRoot, "Records Stairs", "STAIRS", 14, new Vector2(0f, 12f));
+                if (crewIcons != null)
+                    foreach (var crew in crewIcons)
+                        if (crew != null && crew.root != null)
+                            crew.deckNumber = DeckLabel(crew.root, "Deck Number", "2", 15, new Vector2(12f, 10f));
+            }
         }
 
         // Deferred to Start(), not Awake() or OnSceneLoaded: every object's Awake() (including HUD's, which sets
@@ -227,6 +236,14 @@ public class MiniMap : MonoBehaviour
         PositionBridgeMarker(anchor, pxPerMetre);
         UpdateHighlightRing(followed, anchor, pxPerMetre);
         PlaceCrewIcons(followed, anchor, pxPerMetre);
+        if (stairsLabel != null && RecordsDeck.Instance != null)
+        {
+            var records = RecordsDeck.Instance;
+            bool upstairs = records.Upstairs(anchor);
+            stairsLabel.text = upstairs ? "STAIRS ↓" : "STAIRS ↑";
+            stairsLabel.rectTransform.anchoredPosition = ToPanel(upstairs ? records.Landing : records.StairFoot, anchor, pxPerMetre);
+            stairsLabel.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -yaw);
+        }
         PlaceIceWarningIcons(anchor, pxPerMetre);
         PositionPings(anchor, pxPerMetre);
 
@@ -440,12 +457,35 @@ public class MiniMap : MonoBehaviour
                 icon.arrow.localRotation = Quaternion.Euler(0f, 0f, angle);
             }
 
+            if (icon.deckNumber != null)
+            {
+                bool elevated = RecordsDeck.Instance != null && RecordsDeck.Instance.Upstairs(c.Position);
+                icon.deckNumber.enabled = elevated;
+                icon.deckNumber.rectTransform.localRotation = Quaternion.Inverse(rotatingRoot.localRotation);
+            }
+
             bool isFollowed = followed != null && c == followed;
             if (icon.dot != null) icon.dot.rectTransform.localScale = Vector3.one * (isFollowed ? 1.3f : 1f);
             if (icon.ring != null) icon.ring.gameObject.SetActive(isFollowed);
         }
         for (int i = used; i < crewIcons.Length; i++)
             if (crewIcons[i] != null && crewIcons[i].root != null) crewIcons[i].root.gameObject.SetActive(false);
+    }
+
+    static Text DeckLabel(Transform parent, string name, string text, int size, Vector2 offset)
+    {
+        var label = new GameObject(name, typeof(RectTransform), typeof(Text), typeof(Outline)).GetComponent<Text>();
+        label.transform.SetParent(parent, false);
+        label.rectTransform.sizeDelta = new Vector2(105f, 20f);
+        label.rectTransform.anchoredPosition = offset;
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.text = text;
+        label.fontStyle = FontStyle.Bold;
+        label.fontSize = size;
+        label.color = HighlightColor;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.raycastTarget = false;
+        return label;
     }
 
     void PlaceIceWarningIcons(Vector3 anchor, float pxPerMetre)

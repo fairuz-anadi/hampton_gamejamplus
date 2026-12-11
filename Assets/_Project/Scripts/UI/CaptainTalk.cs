@@ -81,7 +81,7 @@ public class CaptainTalk : MonoBehaviour
         if (talker != null)
         {
             bool speaker = CaptainDirector.Instance != null && CaptainDirector.Instance.IsSpeaking;
-            if (!playing || speaker || Flat(talker.transform.position) > leaveRange) Close();
+            if (!playing || speaker || Vector3.Distance(captain.Position, talker.transform.position) > leaveRange) Close();
             // Turn to face him, so the camera's two-shot sees both faces (walking still turns them away).
             else
             {
@@ -121,7 +121,7 @@ public class CaptainTalk : MonoBehaviour
 
     bool CanTalk(Component who)
     {
-        if (Flat(who.transform.position) > range) return false;
+        if (Vector3.Distance(captain.Position, who.transform.position) > range) return false;
         if (chart != null && Vector3.Distance(Flat3(who.transform.position), Flat3(chart.position)) < 2.1f) return false; // the chart's E
         if (ChartView.IsOpen) return false;
         if (ShipClues.NearBottle(who.transform.position)) return false; // E there looks at his bottle (Anadi)
@@ -245,7 +245,6 @@ public class CaptainTalk : MonoBehaviour
         return sb.ToString();
     }
 
-    float Flat(Vector3 p) => Vector3.Distance(Flat3(p), Flat3(captain.Position));
     static Vector3 Flat3(Vector3 p) => new Vector3(p.x, 0f, p.z);
 
     // ---------- Drawing ----------

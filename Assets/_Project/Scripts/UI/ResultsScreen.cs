@@ -123,6 +123,9 @@ public class ResultsScreen : MonoBehaviour
         if (body.Length > 0) Txt(body, bodyFont, 30, Cream, new Vector2(W / 2, 204), TextAnchor.MiddleCenter, 1560);
 
         Txt("The Voyage Chart", titleFont, 54, Ink, new Vector2(110, 300), TextAnchor.MiddleLeft, 600);
+        if (RunRecord.Mystery?.ArchiveOpened == true)
+            Txt("PURSER'S FILE  /  LOSS STATEMENT PREDATES SAILING", bodyFont, 24, Red,
+                new Vector2(1150, 310), TextAnchor.MiddleRight, 570);
         Txt("Home", bodyFont, 28, Ink, new Vector2(270, 781), TextAnchor.MiddleLeft, 200);
         Txt("The Promised Port", bodyFont, 30, Ink, new Vector2(1030, 727), TextAnchor.MiddleRight, 300);
         Txt("Grey Cove", titleFont, 46, Red, new Vector2(920, 396), TextAnchor.MiddleLeft, 260);

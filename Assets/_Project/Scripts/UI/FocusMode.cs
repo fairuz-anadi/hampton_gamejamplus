@@ -25,7 +25,7 @@ public class FocusMode : MonoBehaviour
     float level = 1f, nextScan;
     bool wasFocused;
 
-    public static bool Focused => ChoiceFeedback.IsShowing || ClueCloseUp.IsOpen || CodeLock.IsOpen || ChartView.IsOpen;
+    public static bool Focused => ChoiceFeedback.IsShowing || ClueCloseUp.TakesFocus || CodeLock.TakesFocus || ChartView.IsOpen;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()

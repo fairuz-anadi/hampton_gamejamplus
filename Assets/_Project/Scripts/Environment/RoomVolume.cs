@@ -25,13 +25,13 @@ public class RoomVolume : MonoBehaviour
 
     void OnDisable() => rooms.Remove(this);
 
-    /// <summary>True if a world position is inside this room (height ignored).</summary>
+    /// <summary>True if a world position is inside this room (including its deck height).</summary>
     public bool Contains(Vector3 worldPos)
     {
         if (box == null) box = GetComponent<BoxCollider>();
         Vector3 p = transform.InverseTransformPoint(worldPos);
         Vector3 min = box.center - box.size * 0.5f, max = box.center + box.size * 0.5f;
-        return p.x >= min.x && p.x <= max.x && p.z >= min.z && p.z <= max.z;
+        return p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y && p.z >= min.z && p.z <= max.z;
     }
 
     /// <summary>The room a world position is in, or "Deck" if it's in none of them.</summary>

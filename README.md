@@ -16,6 +16,7 @@ Made for GameJamPlus 2026/27 (GJ+ Bangladesh) by Anadi, Rabib, Riham and Samprit
 - The minimap in the top-left corner shows the deck, the stations, your crew and any ice warning waiting to be carried.
 - Listen to your crewmates. When an order sounds wrong, someone near you may whisper a doubt, or urge you to obey.
 - Study the chart on the bridge table (**E**). It has the course everyone was told, and another one in pencil.
+- The stairs in the crew quarters lead to the Purser's office. Company filing marks and crew conversations can help with the safe. The crew shares discoveries, and the voyage can continue without them.
 - The voyage has three parts, each opened by its own title card: *Just doing my job*, *Why is he asking me this?* and *What are we sailing toward?*. It ends at the iceberg, with the wheel in your hands, and one of four endings.
 - Don't push him too far. Refuse three of his ordinary orders in a row, or let them run out, and the Captain throws you overboard. He warns you by name after the second. Saying no to an order that's plainly wrong never counts against you, and reporting a job done resets the count. In co-op only the player who's thrown off is out, and the rest sail on. When the last player aboard goes over the side, the voyage ends there with the *Man Overboard* ending.
 
@@ -111,7 +112,7 @@ The systems spawn on their own when `Ship.unity`, or any scene whose name ends i
 | The Grey Cove reveal | `UI/ShipReadout.cs` turns the "Port" row into a countdown to GREY COVE during the truth speech. `ShipReadout.RevealGreyCove()` forces it. |
 | The bridge chart | `UI/ChartView.cs`: "E Study the chart" at the chart table opens `Art/Textures/BridgeChart.png` full screen. |
 | A part's title card | `UI/PartCard.cs` listens to `GameEvents.StateChanged`, closes the screen in a circle, shows the part's card (`Art/UI/Resources/PartCards`) and freezes time. Check `PartCard.IsShowing` before starting anything a player should see (the Captain's director already waits for it). |
-| The upper decks | `ShipDeckBuilder` builds two cabin floors and an open top deck (lifeboats, second funnel, vents, deckhouse) over the deck you play on. They have no colliders. Each 8 m bay has a `RoofFade`, so the floors over the player and the camera cut away. The follow camera can't see them (no colliders), so `Environment/ShipCeiling.cs` treats the superstructure as solid for `AutoFollowCamera` only, which stops it rising through the ceiling. Keep its numbers in step with `ShipDeckBuilder`. |
+| Purser's office | `ShipDeckBuilder` opens a cabin bay above the crew quarters. A solid ramp under the stair treads joins the working deck to the office on the NavMesh. The decorative decks above still use `RoofFade`. **Port → Samprity → Upgrade Records Deck** adds the office to an older ShipDeck prefab. |
 | Work animations (Rabib) | `ThirdPerson/CrewVisual.cs` plays a loop that fits the job in the animator's "Push" state, through a per-actor override: shovel at the Boiler (the boiler room's shovel in both hands, its handle re-aimed each frame from the right fist through the left, dipping into the `CoalHeap` in front of the furnace), lever pull at the Doors, hand over hand at the Wheel, Morse key at the Wireless, kneeling repair at anything broken, and loops for the bots' chores. The clips are in `Resources/WorkAnimations`, built by **Port → Build Work Animations** (`Editor/WorkAnimationsBuilder.cs`). The library has no shovel, lever, wheel or Morse clip, so each of those is a few keys: a whole-body pose sampled from a library clip (Idle_Loop, or Sword_Attack's stance for the shovel) with arm and chest muscles set on top. The comment above the poses in the builder lists which way each muscle goes on this rig, read off real library poses. **Port → Preview Work Animations** renders them to `Logs/WorkPreview/`, and `-executeMethod WorkAnimationsPreview.BuildAndRender` rebuilds and renders them headless, with the editor closed. `Stations/Doors.cs` swings `Lever_A`/`Lever_B` on their bases while someone pulls. |
 
 The orders are `OrderData` assets in `Data/Resources/Orders`, issued in file-name order (`01_…` to `12_…`). Create new ones from **Create → Port → Order**.
@@ -153,6 +154,8 @@ The orders are `OrderData` assets in `Data/Resources/Orders`, issued in file-nam
 | F4 | reveal the Stoker | F8 | restart (reloads the scene) |
 | F9 | hide or show the debug panel | 1 / 2 / 3 | at the iceberg: hit head-on, glancing or scrape |
 | F10 | deliver the waiting ice warning | F11 | the Stoker hides the next ice warning |
+
+Use `-voyageSeed <integer>` in the Editor or a Development build to replay the same mystery. A restart clears discoveries and attempts while retaining the seeded layout and crew roles.
 
 ## Builds (Anadi)
 
