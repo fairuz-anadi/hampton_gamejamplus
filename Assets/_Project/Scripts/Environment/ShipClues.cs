@@ -233,7 +233,8 @@ public class ShipClues : MonoBehaviour
     bool paperWasHeld, paperOpen;
     RectTransform paperView, paperPrompt;
     CanvasGroup paperGroup, paperPromptGroup;
-    Text paperPromptText, paperFiling;
+    Text paperPromptText, paperFiling, paperInk;
+    VoyageMystery printedVoyage;
 
     void Message(int part, float inPart2)
     {
@@ -241,6 +242,13 @@ public class ShipClues : MonoBehaviour
         if (paper == null && desk != null && ship != null) BuildPaper(desk.Position);
         if (paper == null) return;
         bool show = part >= 2 && inPart2 >= messageAfter;
+        var run = RunRecord.Mystery;
+        if (show && printedVoyage != run)
+        {
+            printedVoyage = run;
+            paperFiling.text = run != null ? $"COMPANY COUNTERSIGN  {run.CompanyCountersign}" : "";
+            paperInk.text = message.Replace("  ", "\n") + "\n" + paperFiling.text;
+        }
         if (paper.gameObject.activeSelf != show) paper.gameObject.SetActive(show);
 
         // It catches the light: a slow glint so it's seen lying there.
@@ -271,10 +279,8 @@ public class ShipClues : MonoBehaviour
                 paperOpen = true;
                 paperReader = who;
                 messageShown = true;
-                var run = RunRecord.Mystery;
                 var actor = who.GetComponent<ICrewActor>();
                 if (actor != null) run?.ReadTelegram(actor.Seat);
-                paperFiling.text = run != null ? $"COMPANY COUNTERSIGN  {run.CompanyCountersign}" : "";
             }
         }
         paperWasHeld = held;
@@ -313,13 +319,18 @@ public class ShipClues : MonoBehaviour
         float side = local.x < 0f ? 1f : -1f;
         paper.localPosition = new Vector3(local.x + side * 3.1f, 0.06f, local.z - 0.6f);
         paper.localRotation = Quaternion.Euler(0f, 23f, 0f);
-        Part(paper, PrimitiveType.Cube, Vector3.zero, new Vector3(0.34f, 0.01f, 0.24f), lit, new Color(0.93f, 0.89f, 0.76f)).localRotation = Quaternion.Euler(4f, 0f, -3f);
+        var sheet = new Vector3(0.34f, 0.01f, 0.24f);
+        var crease = Quaternion.Euler(4f, 0f, -3f);
+        Part(paper, PrimitiveType.Cube, Vector3.zero, sheet, lit, new Color(0.93f, 0.89f, 0.76f)).localRotation = crease;
+        var theme = UiTheme.Load();
+        var transcript = message.Replace("  ", "\n");
+        paperInk = ClueCloseUp.PrintOnPaper(paper, crease * Vector3.up * (sheet.y * 0.5f + 0.001f),
+            crease * Quaternion.Euler(90f, 0f, 0f), new Vector2(sheet.x, sheet.z), "MARCONI WIRELESS TELEGRAM", transcript, theme?.typewriter);
         glint = Part(paper, PrimitiveType.Cylinder, new Vector3(0f, -0.02f, 0f), new Vector3(0.7f, 0.004f, 0.7f), lit, new Color(1f, 0.85f, 0.5f));
         var gmat = glint.GetComponent<Renderer>().material;
         if (gmat.HasProperty("_EmissionColor")) { gmat.EnableKeyword("_EMISSION"); gmat.SetColor("_EmissionColor", new Color(1f, 0.75f, 0.35f) * 1.6f); }
         paper.gameObject.SetActive(false);
 
-        var theme = UiTheme.Load();
         var font = theme != null && theme.body != null ? theme.body : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         paperPrompt = Group("PaperPrompt", new Vector2(380f, 48f), out paperPromptGroup);
         Box(paperPrompt, new Color(0.03f, 0.04f, 0.07f, 0.72f), new Vector2(380f, 48f));
@@ -340,7 +351,7 @@ public class ShipClues : MonoBehaviour
         Place(Label(paperView, pirata, 48, ink, new Vector2(900f, 60f)), new Vector2(0f, 220f)).text = "Marconi Wireless Telegram";
         Place(Label(paperView, typewriter, 22, new Color(0.45f, 0.33f, 0.22f), new Vector2(900f, 30f)), new Vector2(0f, 172f)).text = "RECEIVED 22:41      PRIORITY: PRIVATE";
         var body = Place(Label(paperView, typewriter, 40, ink, new Vector2(820f, 220f)), new Vector2(0f, 20f));
-        body.text = message.Replace("  ", "\n");
+        body.text = transcript;
         body.lineSpacing = 1.25f;
         paperFiling = Place(Label(paperView, typewriter, 22, ink, new Vector2(820f, 34f)), new Vector2(0f, -146f));
         Place(Label(paperView, hand, 28, new Color(0.7f, 0.2f, 0.16f), new Vector2(600f, 40f)), new Vector2(230f, -200f)).text = "burn after reading";
