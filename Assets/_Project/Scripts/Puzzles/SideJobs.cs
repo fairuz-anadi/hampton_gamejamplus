@@ -325,7 +325,7 @@ public partial class SideJobs : MonoBehaviour
                     && site.CanReach(who.transform.position), focus,
                 run.KnowsRegister || run.KnowsCountersign
                     ? $"Crew notes   {(run.KnowsRegister ? run.RouteRegister : "__")} · {(run.KnowsCountersign ? run.CompanyCountersign : "__")}"
-                    : null);
+                    : null, useKeypad: true);
         }, site);
     }
 

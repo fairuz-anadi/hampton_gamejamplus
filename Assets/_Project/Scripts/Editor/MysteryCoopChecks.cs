@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -13,7 +14,8 @@ public static class MysteryCoopChecks
 {
     static Keyboard keyboard;
     static Gamepad[] pads;
-    static int crewCount, phase, nextFrame, wrongTries, dial, dialSteps;
+    static int crewCount, phase, nextFrame, padKey;
+    static readonly Queue<Action> presses = new Queue<Action>();
     static double deadline, openedAt;
     static float acceptInputsAt;
     static bool oldEnabled, released, reacting, readingSoloCounter;
@@ -30,7 +32,8 @@ public static class MysteryCoopChecks
         int choice = Array.IndexOf(flags, "-mysteryCrew");
         crewCount = choice >= 0 && choice + 1 < flags.Length && int.TryParse(flags[choice + 1], out int count)
             ? Mathf.Clamp(count, 1, 3) : 2;
-        phase = nextFrame = wrongTries = dial = dialSteps = 0;
+        phase = nextFrame = padKey = 0;
+        presses.Clear();
         released = reacting = readingSoloCounter = false;
         keyboard = null;
         oldEnabled = EditorSettings.enterPlayModeOptionsEnabled;
@@ -59,11 +62,12 @@ public static class MysteryCoopChecks
                 case 1: ApproachFilings(); break;
                 case 2: ReadFilings(); break;
                 case 3: ReviewDiscoveries(); break;
-                case 4: OpenDials(); break;
+                case 4: OpenKeypad(); break;
                 case 5: RejectForeignInput(); break;
-                case 6: EnterCode(); break;
+                case 6: PrepareKeypadInputs(); break;
                 case 7: CheckAlarmAndEvidence(); break;
                 case 8: CheckResultsEvidence(); break;
+                case 9: EnterCode(); break;
             }
         }
         catch (Exception failure) { Finish(failure.Message); }
@@ -141,7 +145,7 @@ public static class MysteryCoopChecks
         Advance(4, 14);
     }
 
-    static void OpenDials()
+    static void OpenKeypad()
     {
         if (ClueCloseUp.IsOpenFor(operatorPlayer)) return;
         var rig = GameplayCameraRig.Instance;
@@ -149,79 +153,102 @@ public static class MysteryCoopChecks
         Require((rig.CameraFor(operatorPlayer.Position) != Camera.main) == (crewCount > 1), "The office was not visible in the expected view.");
         if (crewCount > 1)
             Require(rig.CameraFor(first.Position) == Camera.main, "The working deck lost its own camera.");
-        Submit(interact: true);
+        if (crewCount == 1) KeyPress(Key.E);
+        else Pad(GamepadButton.South);
         acceptInputsAt = Time.unscaledTime + 0.45f;
         Advance(5, 5);
     }
 
     static void RejectForeignInput()
     {
-        Require(CodeLock.IsOpenFor(operatorPlayer), "The actor in reach could not open the safe dials.");
+        Require(CodeLock.IsOpenFor(operatorPlayer) && GameObject.Find("Key 1") != null,
+            "The actor in reach could not open the safe keypad.");
         Release();
         if (crewCount > 1)
         {
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit9, Key.Enter));
             if (pads.Length == 2)
-                InputSystem.QueueStateEvent(pads[1], new GamepadState().WithButton(GamepadButton.DpadUp).WithButton(GamepadButton.South));
+                InputSystem.QueueStateEvent(pads[1], new GamepadState().WithButton(GamepadButton.South));
             }
-        Advance(6, 4);
+        Advance(6, 5);
     }
 
-    static void EnterCode()
+    static void PrepareKeypadInputs()
     {
         if (Time.unscaledTime < acceptInputsAt) return;
-        if (wrongTries == 0)
-            Require(run.PasswordAttempts == 0, "Another player's keyboard or gamepad submitted the lock.");
         if (!released)
         {
             Release();
             released = true;
-            Advance(6, 2);
-            return;
-        }
-        released = false;
-
-        if (wrongTries < 3)
-        {
-            Require(run.PasswordAttempts == wrongTries, $"Expected {wrongTries} attempts, got {run.PasswordAttempts}. Lock open: {CodeLock.IsOpenFor(operatorPlayer)}.");
-            Submit();
-            wrongTries++;
             Advance(6, 3);
             return;
         }
-
-        Require((run.CaptainSignals & MysterySignal.AlarmFailed) != 0, "Three wrong entries failed to signal the bridge.");
-        if (dial == VoyageMystery.CodeLength)
+        Require(run.PasswordAttempts == 0 && Readout() == "––––", "Input from another seat changed the safe's keypad.");
+        QueueKey("1");
+        QueueKey("Enter");
+        presses.Enqueue(() => Require(run.PasswordAttempts == 0 && Readout() == "1–––",
+            "An incomplete keypad entry counted as an attempt."));
+        if (crewCount == 1) presses.Enqueue(() => KeyPress(Key.Backspace));
+        else QueueKey("Clear");
+        presses.Enqueue(() => Require(Readout() == "––––", "The keypad did not clear the entry."));
+        for (int attempt = 1; attempt <= 3; attempt++)
         {
-            CaptainDirector.LineStarted += OnCaptainLine;
-            Submit();
+            int expected = attempt;
+            foreach (char digit in "0000") QueueKey(digit.ToString());
+            QueueKey("Enter");
+            presses.Enqueue(() => Require(run.PasswordAttempts == expected, $"Expected {expected} keypad attempts, got {run.PasswordAttempts}."));
+        }
+        presses.Enqueue(() => Require((run.CaptainSignals & MysterySignal.AlarmFailed) != 0, "Three wrong entries failed to signal the bridge."));
+        foreach (char digit in run.Password) QueueKey(digit.ToString());
+        presses.Enqueue(() => CaptainDirector.LineStarted += OnCaptainLine);
+        QueueKey("Enter");
+        Advance(9, 2);
+    }
+
+    static void EnterCode()
+    {
+        if (!released)
+        {
+            Release();
+            released = true;
+            Advance(9, 2);
+            return;
+        }
+        if (presses.Count == 0)
+        {
             openedAt = EditorApplication.timeSinceStartup;
             Advance(7, 4);
             return;
         }
+        released = false;
+        presses.Dequeue().Invoke();
+        Advance(9, 2);
+    }
 
-        int digit = run.Password[dial] - '0';
+    static string Readout() => string.Concat(Enumerable.Range(1, VoyageMystery.CodeLength)
+        .Select(i => GameObject.Find("Digit " + i).GetComponentInChildren<Text>().text));
+
+    static void QueueKey(string label)
+    {
         if (crewCount == 1)
         {
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Enum.Parse<Key>("Digit" + digit)));
-            dial++;
+            presses.Enqueue(() => KeyPress(label switch { "Enter" => Key.Enter, "0" => Key.Numpad0, _ => Enum.Parse<Key>("Digit" + label) }));
+            return;
         }
-        else
+        int target = label switch { "Clear" => 9, "0" => 10, "Enter" => 11, _ => int.Parse(label) - 1 };
+        while (padKey / 3 != target / 3)
         {
-            int turns = digit <= 5 ? digit : 10 - digit;
-            if (dialSteps < turns)
-            {
-                Pad(digit <= 5 ? GamepadButton.DpadUp : GamepadButton.DpadDown);
-                dialSteps++;
-            }
-            else
-            {
-                Pad(GamepadButton.DpadRight);
-                dialSteps = 0;
-                dial++;
-            }
+            bool down = padKey < target;
+            presses.Enqueue(() => Pad(down ? GamepadButton.DpadDown : GamepadButton.DpadUp));
+            padKey += down ? 3 : -3;
         }
-        Advance(6, 2);
+        while (padKey % 3 != target % 3)
+        {
+            bool right = padKey % 3 < target % 3;
+            presses.Enqueue(() => Pad(right ? GamepadButton.DpadRight : GamepadButton.DpadLeft));
+            padKey += right ? 1 : -1;
+        }
+        presses.Enqueue(() => Pad(GamepadButton.South));
     }
 
     static void CheckAlarmAndEvidence()
@@ -263,11 +290,7 @@ public static class MysteryCoopChecks
 
     static void Pad(GamepadButton button) => InputSystem.QueueStateEvent(pads[0], new GamepadState().WithButton(button));
 
-    static void Submit(bool interact = false)
-    {
-        if (crewCount == 1) InputSystem.QueueStateEvent(keyboard, new KeyboardState(interact ? Key.E : Key.Enter));
-        else Pad(GamepadButton.South);
-    }
+    static void KeyPress(Key key) => InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
 
     static void Release()
     {
@@ -294,7 +317,7 @@ public static class MysteryCoopChecks
         EditorSettings.enterPlayModeOptions = oldOptions;
         InputSystem.settings.backgroundBehavior = oldBackground;
         InputSystem.settings.editorInputBehaviorInPlayMode = oldEditorInput;
-        if (failure == null) Debug.Log($"[MysteryCoopChecks] PASS with {crewCount} seat(s): clue input, floor views, paired dials, alarm and Captain.");
+        if (failure == null) Debug.Log($"[MysteryCoopChecks] PASS with {crewCount} seat(s): clue input, floor views, {(crewCount == 1 ? "keyboard" : "controller")} keypad, alarm and Captain.");
         else Debug.LogError($"[MysteryCoopChecks] {crewCount} seat(s), step {phase}: {failure}");
         if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
         EditorApplication.delayCall += () => EditorApplication.Exit(failure == null ? 0 : 1);
