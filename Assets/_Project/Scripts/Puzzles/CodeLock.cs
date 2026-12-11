@@ -23,6 +23,7 @@ public class CodeLock : MonoBehaviour
     public static bool IsOpen => instance != null && instance.open;
     public static bool TakesFocus => IsOpen && instance.focusHud;
     public static bool IsOpenFor(Component viewer) => IsOpen && (instance.focusHud || instance.who == viewer);
+    public static bool WantsPointer => IsOpen && instance.keypad && instance.pointerAllowed;
 
     static CodeLock instance;
     static readonly Key[] TopRow = { Key.Digit0, Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
