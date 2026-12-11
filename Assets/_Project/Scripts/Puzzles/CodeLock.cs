@@ -116,6 +116,16 @@ public class CodeLock : MonoBehaviour
         }
         else kb = Keyboard.current; // debug keyboard crew (no PlayerInput)
 
+        var src = who.GetComponent<IInteractSource>();
+        bool held = src != null && src.InteractHeld;
+        bool interact = held && !wasHeld && Time.unscaledTime - openedAt > 0.2f;
+        wasHeld = held;
+        ReadDials(kb, pad, interact);
+        Draw();
+    }
+
+    void ReadDials(Keyboard kb, Gamepad pad, bool interact)
+    {
         bool submitted = false;
         if (kb != null)
         {
@@ -133,12 +143,7 @@ public class CodeLock : MonoBehaviour
             if (pad.dpad.up.wasPressedThisFrame) digits[sel] = (digits[sel] + 1) % 10;
             if (pad.dpad.down.wasPressedThisFrame) digits[sel] = (digits[sel] + 9) % 10;
         }
-        // E / A (the player's own interact) tries the code, on the press.
-        var src = who.GetComponent<IInteractSource>();
-        bool held = src != null && src.InteractHeld;
-        if (submitted || (held && !wasHeld && Time.unscaledTime - openedAt > 0.2f)) Try();
-        wasHeld = held;
-        Draw();
+        if (submitted || interact) Try();
     }
 
     void Try()
@@ -211,6 +216,13 @@ public class CodeLock : MonoBehaviour
         Stretch(UiShapes.Panel(root, "Back", Paper), 0f);
 
         titleText = Label(root, titleFont, 30, Ink, new Vector2(0f, -26f), new Vector2(width - 40f, 40f));
+        BuildDigits(count, titleFont, dialW, 110f, gap, -86f, 64);
+        feedText = Label(root, titleFont, 24, Red, new Vector2(0f, -206f), new Vector2(width - 40f, 32f));
+        hintText = Label(root, bodyFont, 19, Dim, new Vector2(0f, -243f), new Vector2(width - 40f, 49f));
+    }
+
+    void BuildDigits(int count, Font font, float dialW, float height, float gap, float top, int textSize)
+    {
         dialText = new Text[count];
         dialBack = new Image[count];
         float x0 = -(count * dialW + (count - 1) * gap) * 0.5f + dialW * 0.5f;
@@ -218,18 +230,20 @@ public class CodeLock : MonoBehaviour
         {
             var back = UiShapes.Panel(root, "Dial", Ink);
             var r = back.rectTransform;
-            r.anchorMin = r.anchorMax = new Vector2(0.5f, 1f);
-            r.pivot = new Vector2(0.5f, 1f);
-            r.anchoredPosition = new Vector2(x0 + i * (dialW + gap), -86f);
-            r.sizeDelta = new Vector2(dialW, 110f);
+            Place(r, x0 + i * (dialW + gap), top, dialW, height);
             dialBack[i] = back;
-            var t = Label(r, titleFont, 64, Paper, Vector2.zero, new Vector2(dialW, 110f));
+            var t = Label(r, font, textSize, Paper, Vector2.zero, new Vector2(dialW, height));
             t.rectTransform.anchorMin = t.rectTransform.anchorMax = t.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             t.rectTransform.anchoredPosition = Vector2.zero;
             dialText[i] = t;
         }
-        feedText = Label(root, titleFont, 24, Red, new Vector2(0f, -206f), new Vector2(width - 40f, 32f));
-        hintText = Label(root, bodyFont, 19, Dim, new Vector2(0f, -243f), new Vector2(width - 40f, 49f));
+    }
+
+    static void Place(RectTransform rect, float x, float top, float w, float h)
+    {
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(x, top);
+        rect.sizeDelta = new Vector2(w, h);
     }
 
     static void Stretch(Image img, float inset)
