@@ -11,7 +11,7 @@ using UnityEngine.UI;
 ///   PART TWO AND A HALF The Captain is drunk. (Or is he?) Part 2, once half its orders are out (here)
 ///   PART THREE          What are we sailing toward?      Part 3 (PartCard)
 ///   PART FOUR           The wheel is yours.              The iceberg (here)
-/// Chapter (1-5) is what GoalLine reads. Time is frozen while a card shows; Enter / Space / A skips it.
+/// Chapter (1-5) is the part of the story the voyage is in. Time is frozen while a card shows; Enter / Space / A skips it.
 /// Spawns itself in Ship.
 /// </summary>
 public class ChapterCards : MonoBehaviour

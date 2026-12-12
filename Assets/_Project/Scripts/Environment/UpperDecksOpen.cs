@@ -213,6 +213,92 @@ public class UpperDecksOpen : MonoBehaviour
         if (floors != null)
             foreach (Transform c in floors)
                 if (c.name == "GratePit") c.localPosition += new Vector3(0f, -0.02f, 0f);
+
+        // Floor 2 (UpperDecksScan.CheckClutter): the cabin rugs ran under the bed ends, the corridor runner ran into the
+        // Purser's stair handrail and the office door's jambs, and the slab aft of his stairwell cut into the stair.
+        foreach (float z in Bays)
+        {
+            var g = Bay(z, "Cabins");
+            if (g == null) continue;
+            foreach (Transform c in g)
+            {
+                if (!c.name.StartsWith("rug_")) continue;
+                var p = c.localPosition;
+                if (Mathf.Abs(p.x) < 0.5f)
+                {
+                    // Runner: narrower across the corridor (whichever of its own axes lies across the ship).
+                    var across = c.InverseTransformDirection(ship.right);
+                    var sc = c.localScale;
+                    if (Mathf.Abs(across.x) > Mathf.Abs(across.z)) sc.x *= 0.72f; else sc.z *= 0.72f;
+                    c.localScale = sc;
+                }
+                else c.position += ship.forward * 0.45f; // cabin rug: its corner sat under the bed's foot
+            }
+        }
+        var stair = ship.Find("RecordsDeck/RecordsStair");
+        var aft = Bay(40f, "Cabins")?.Find("AftCeiling");
+        if (stair != null && aft != null) TrimClear(ship, aft, stair);
+        // Furniture standing where the Purser's stair comes up through floor 2 goes.
+        if (stair != null)
+            foreach (float z in Bays)
+            {
+                var g = Bay(z, "Cabins");
+                if (g == null) continue;
+                foreach (Transform c in g)
+                {
+                    if (!(c.name.StartsWith("rug_") || c.name.StartsWith("bed_") || c.name.StartsWith("cabinet_"))) continue;
+                    var r = c.GetComponentInChildren<Renderer>();
+                    if (r == null) continue;
+                    var box = ShipBox(ship, r);
+                    foreach (var o in stair.GetComponentsInChildren<Renderer>())
+                    {
+                        var sb = ShipBox(ship, o);
+                        if (box.max.x > sb.min.x && box.min.x < sb.max.x && box.max.z > sb.min.z && box.min.z < sb.max.z
+                            && box.max.y > sb.min.y && box.min.y < sb.max.y) { c.gameObject.SetActive(false); break; }
+                    }
+                }
+            }
+    }
+
+    /// <summary>Cuts a box-shaped part back along its shortest overlap with another group's parts, 1 cm clear.</summary>
+    static void TrimClear(Transform ship, Transform part, Transform others)
+    {
+        var r = part.GetComponent<Renderer>();
+        if (r == null) return;
+        for (int pass = 0; pass < 3; pass++)
+            foreach (var o in others.GetComponentsInChildren<Renderer>())
+            {
+                Bounds a = ShipBox(ship, r), b = ShipBox(ship, o);
+                float best = float.MaxValue; int axis = -1; float sign = 0f;
+                for (int k = 0; k < 3; k++)
+                {
+                    float cut = Mathf.Min(a.max[k], b.max[k]) - Mathf.Max(a.min[k], b.min[k]);
+                    if (cut <= 0.005f) { axis = -1; break; }
+                    if (k == 1) continue; // never in height: these are floors
+                    if (cut < best) { best = cut; axis = k; sign = a.center[k] < b.center[k] ? 1f : -1f; }
+                }
+                if (axis < 0 || best > 0.4f) continue;
+                // Shrink along that ship axis, keeping the far side where it is.
+                var local = part.localScale;
+                var along = part.parent.InverseTransformVector(ship.TransformVector(Vector3.right * (axis == 0 ? 1 : 0) + Vector3.forward * (axis == 2 ? 1 : 0)));
+                int li = Mathf.Abs(along.x) > Mathf.Abs(along.z) ? 0 : 2;
+                float size = a.size[axis], keep = size - best - 0.01f;
+                if (keep < 0.1f) continue;
+                local[li] *= keep / size;
+                part.localScale = local;
+                var shift = Vector3.zero;
+                shift[axis] = -sign * (best + 0.01f) * 0.5f;
+                part.position += ship.TransformVector(shift);
+            }
+    }
+
+    static Bounds ShipBox(Transform ship, Renderer r)
+    {
+        var w = r.bounds;
+        var box = new Bounds(ship.InverseTransformPoint(w.min), Vector3.zero);
+        for (int k = 1; k < 8; k++)
+            box.Encapsulate(ship.InverseTransformPoint(new Vector3((k & 1) != 0 ? w.max.x : w.min.x, (k & 2) != 0 ? w.max.y : w.min.y, (k & 4) != 0 ? w.max.z : w.min.z)));
+        return box;
     }
 
     static void Shrink(Transform t, float by) => t.localScale = new Vector3(t.localScale.x, t.localScale.y - by, t.localScale.z);
@@ -453,12 +539,12 @@ public class UpperDecksOpen : MonoBehaviour
     {
         var g = Bay(48f, "Cabins");
         if (g == null) return;
-        HideAt(g, "rug_", -2.9f, 50.2f);
+        HideAt(g, "rug_", -2.9f, 50.65f); // where Tidy left it (moved 0.45 m forward off the bed)
         var t = new GameObject("BroomCloset").transform;
         t.SetParent(g, false);
         float F = Floor2;
         // The wall that makes a cabin a closet: into the partitions at both ends, 4 mm clear of the floor and ceiling.
-        Box(t, "ClosetWall", new Vector3(-2.7f, F + 1.35f, 50.05f), new Vector3(0.1f, 2.692f, 3.98f), cream, true);
+        Box(t, "ClosetWall", new Vector3(-2.7f, F + 1.35f, 50.05f), new Vector3(0.1f, 2.692f, 3.88f), cream, true); // between the partitions, not into them
         Box(t, "Shelf", new Vector3(-2.47f, F + 1.45f, 50.05f), new Vector3(0.36f, 0.04f, 2.2f), wood, true);
         var grey = Tint(cream, new Color(0.45f, 0.47f, 0.5f));
         var straw = Tint(cream, new Color(0.78f, 0.63f, 0.33f));

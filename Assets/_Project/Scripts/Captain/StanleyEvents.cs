@@ -22,7 +22,7 @@ public class StanleyEvents : MonoBehaviour
 {
     public static StanleyEvents Instance { get; private set; }
     public static bool Enabled = true;
-    /// <summary>The seat being counted down, or -1 (GoalLine shows it).</summary>
+    /// <summary>The seat being counted down, or -1.</summary>
     public static int CountdownSeat => Instance != null ? Instance.countdownSeat : -1;
 
     const float StairNear = 2.4f, StairAway = 7f, ClimbWindow = 25f;

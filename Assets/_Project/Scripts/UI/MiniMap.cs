@@ -83,6 +83,7 @@ public class MiniMap : MonoBehaviour
     // moves after that, every frame, since the followed human (the anchor) moves.
     Vector3[] roomWorldMin, roomWorldMax;   // per RoomIds slot, valid only where roomZones[i] is active
     Vector3[] stationWorldPos;              // per StationTypes slot, valid only where stationGlyphs[i] is active
+    const float hullEdgeGap = 6f; // whole-ship map: room names this far right of the hull's edge
     readonly Rect[] labelRects = new Rect[5]; // reused every frame for the overlap test; RoomIds.Length, fixed size, never reallocated
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -106,6 +107,10 @@ public class MiniMap : MonoBehaviour
 
     void Start()
     {
+        // Whole-ship mode fits the whole deck inside the panel, so nothing needs clipping, and the room names sit
+        // just outside the hull, where the clip would cut them off.
+        if (wholeShip)
+            foreach (var clip in GetComponentsInChildren<RectMask2D>(true)) clip.enabled = false;
         iceFade = new float[iceWarningIcons != null ? iceWarningIcons.Length : 0];
         pingStates = new PingState[pings != null ? pings.Length : 0];
         roomWorldMin = new Vector3[RoomIds.Length];
@@ -357,6 +362,17 @@ public class MiniMap : MonoBehaviour
             var label = roomLabels != null && i < roomLabels.Length ? roomLabels[i] : null;
             if (label == null) continue;
             label.localRotation = Quaternion.Euler(0f, 0f, -yaw);
+            if (wholeShip)
+            {
+                // Whole-ship map: the station icons sit in the middle of each room, so the room's name goes just
+                // outside the hull on the right, level with the room, instead of underneath the icon.
+                label.anchorMin = label.anchorMax = new Vector2(1f, 0.5f);
+                label.pivot = new Vector2(0f, 0.5f);
+                float hullRight = (maxX - minX) * 0.5f * pxPerMetre; // the deck is centred in whole-ship mode
+                label.anchoredPosition = new Vector2(hullRight + hullEdgeGap - (zone.anchoredPosition.x + zone.sizeDelta.x * 0.5f), 0f);
+                var text = label.GetComponent<Text>();
+                if (text != null) text.alignment = TextAnchor.MiddleLeft;
+            }
 
             labelRects[i] = LabelRect(zone, label, yaw);
             bool overlaps = false;
