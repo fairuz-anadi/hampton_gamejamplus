@@ -37,6 +37,11 @@ public static class OverlapScan
         public Vector3 Centre => sum / Mathf.Max(1, cells);
     }
 
+    /// <summary>Runs once the Ship scene is open, before the scan (UpperDecksScan applies UpperDecksOpen here).</summary>
+    public static System.Action AfterOpen;
+    /// <summary>The scene to scan; the Ship when null. From batch mode: -scanScene Assets/_Project/Scenes/MainMenu.unity</summary>
+    public static string ScenePath;
+
     static int bigFaces;
     static readonly Dictionary<Vector3Int, int> normalIds = new Dictionary<Vector3Int, int>();
     static readonly List<Vector3> normals = new List<Vector3>();
@@ -44,6 +49,9 @@ public static class OverlapScan
     public static void RunBatch()
     {
         bool ok = true;
+        var args = System.Environment.GetCommandLineArgs();
+        int at = System.Array.IndexOf(args, "-scanScene");
+        if (at >= 0 && at + 1 < args.Length) ScenePath = args[at + 1];
         try { Run(); }
         catch (System.Exception ex) { Debug.LogError("[OverlapScan] " + ex); ok = false; }
         if (Application.isBatchMode) EditorApplication.Exit(ok ? 0 : 1);
@@ -52,9 +60,12 @@ public static class OverlapScan
     [MenuItem("Port/QA/Scan For Overlapping Surfaces")]
     public static void Run()
     {
-        string outDir = System.IO.Path.Combine("QA_Captures", System.DateTime.Now.ToString("yyyy-MM-dd_HHmm") + "_overlaps");
+        string scenePath = string.IsNullOrEmpty(ScenePath) ? OpeningSceneBuilder.ShipScenePath : ScenePath;
+        string outDir = System.IO.Path.Combine("QA_Captures", System.DateTime.Now.ToString("yyyy-MM-dd_HHmm") + "_overlaps_"
+            + System.IO.Path.GetFileNameWithoutExtension(scenePath));
         System.IO.Directory.CreateDirectory(outDir);
-        EditorSceneManager.OpenScene(OpeningSceneBuilder.ShipScenePath, OpenSceneMode.Single);
+        EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+        AfterOpen?.Invoke(); // e.g. UpperDecksScan: what the game changes at runtime, scanned as it plays
 
         // The ship only: the sea, the sky and the far islands have faces tens of metres across and nothing to fight with.
         var shipRoot = Object.FindAnyObjectByType<PartMood>()?.transform;

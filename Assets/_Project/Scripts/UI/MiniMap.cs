@@ -38,6 +38,8 @@ public class MiniMap : MonoBehaviour
     [SerializeField] float fadeSeconds = 0.3f;
     [Tooltip("Spin the map so the gameplay camera's facing is always up. Off: frozen north-up, still centred on the followed human.")]
     [SerializeField] bool rotateWithCamera = true;
+    [Tooltip("Show the whole ship, bow up, the same all game: no spinning or sliding, your dot moves instead. Overrides rotateWithCamera and viewRadiusMetres.")]
+    [SerializeField] bool wholeShip = true;
     [Tooltip("Metres from the followed human to the edge of the panel's shorter side.")]
     [SerializeField] float viewRadiusMetres = 14f;
     [Tooltip("Ripples on an ice warning arriving or a help call.")]
@@ -226,10 +228,13 @@ public class MiniMap : MonoBehaviour
 
         var followed = FollowedHuman();
         // No human in the scene (bot-only sandbox): centre on the deck bounds instead, rotation frozen.
-        Vector3 anchor = followed != null ? followed.Position : new Vector3((minX + maxX) * 0.5f, 0f, (minZ + maxZ) * 0.5f);
-        float yaw = rotateWithCamera && followed != null ? CameraYaw() : 0f;
+        // Whole-ship mode: always centred on the deck, never spun, scaled so the whole deck fits the panel.
+        Vector3 anchor = followed != null && !wholeShip ? followed.Position : new Vector3((minX + maxX) * 0.5f, 0f, (minZ + maxZ) * 0.5f);
+        float yaw = rotateWithCamera && !wholeShip && followed != null ? CameraYaw() : 0f;
         if (rotatingRoot != null) rotatingRoot.localRotation = Quaternion.Euler(0f, 0f, yaw);
-        float pxPerMetre = Mathf.Min(mapArea.rect.width, mapArea.rect.height) * 0.5f / Mathf.Max(0.01f, viewRadiusMetres);
+        float pxPerMetre = wholeShip
+            ? Mathf.Min(mapArea.rect.width * 0.5f / ((maxX - minX) * 0.5f + 1f), mapArea.rect.height * 0.5f / ((maxZ - minZ) * 0.5f + 1f))
+            : Mathf.Min(mapArea.rect.width, mapArea.rect.height) * 0.5f / Mathf.Max(0.01f, viewRadiusMetres);
 
         PositionRoomZones(anchor, pxPerMetre, yaw);
         PositionStationGlyphs(anchor, pxPerMetre);
@@ -239,7 +244,7 @@ public class MiniMap : MonoBehaviour
         if (stairsLabel != null && RecordsDeck.Instance != null)
         {
             var records = RecordsDeck.Instance;
-            bool upstairs = records.Upstairs(anchor);
+            bool upstairs = records.Upstairs(followed != null ? followed.Position : anchor);
             stairsLabel.text = upstairs ? "STAIRS ↓" : "STAIRS ↑";
             stairsLabel.rectTransform.anchoredPosition = ToPanel(upstairs ? records.Landing : records.StairFoot, anchor, pxPerMetre);
             stairsLabel.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -yaw);
@@ -459,8 +464,11 @@ public class MiniMap : MonoBehaviour
 
             if (icon.deckNumber != null)
             {
-                bool elevated = RecordsDeck.Instance != null && RecordsDeck.Instance.Upstairs(c.Position);
+                // Which floor they're on (UpperDecksOpen opens floors 2, 3 and the top deck, 4).
+                int floor = UpperDecksOpen.FloorAt(c.Position);
+                bool elevated = floor >= 1 || (RecordsDeck.Instance != null && RecordsDeck.Instance.Upstairs(c.Position));
                 icon.deckNumber.enabled = elevated;
+                if (elevated) icon.deckNumber.text = (Mathf.Max(1, floor) + 1).ToString();
                 icon.deckNumber.rectTransform.localRotation = Quaternion.Inverse(rotatingRoot.localRotation);
             }
 

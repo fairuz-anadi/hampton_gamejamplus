@@ -21,6 +21,13 @@ public class RoofFade : MonoBehaviour
     /// vanishing over it showed the cabins above. OpeningDirector sets it for the intro only.</summary>
     public static bool Suspended;
 
+    /// <summary>The floor this part stands on, ship-local Y (UpperDecksOpen sets it). Once someone is up there, a
+    /// floor you are standing on, or one over a camera below it, stays drawn. Infinity: the old behaviour.</summary>
+    [System.NonSerialized] public float standY = float.PositiveInfinity;
+
+    /// <summary>Picks up parts added at runtime (UpperDecksOpen's stairs and slabs).</summary>
+    public void Refresh() => renderers = GetComponentsInChildren<Renderer>(true);
+
     Renderer[] renderers;
     Transform ship;
     bool hidden;
@@ -43,13 +50,18 @@ public class RoofFade : MonoBehaviour
         // looked down from over the ship) left a hole overhead you could see the cabins and the sky through (mentor:
         // "sometimes I can see through the roof, the floor above shows").
         bool stay = Suspended || (useCam && UnderCeiling(camLocal));
-        bool hide = !stay && useCam && Over(camLocal, camLocal);
-        if (!hide && !stay)
-            foreach (var c in CrewRegistry.All)
-                if (!c.IsBot && Covers(Local(c.Position), useCam, camLocal)) { hide = true; break; }
-        if (!hide && !stay)
-            foreach (var m in ThirdPersonMover.All)
-                if (m != null && Covers(Local(m.transform.position), useCam, camLocal)) { hide = true; break; }
+        bool hide;
+        if (!float.IsInfinity(standY) && SomeoneUpstairs(out bool onOrAbove))
+            // Someone walks the floors over the deck (UpperDecksOpen): never hide the floor they stand on (or one below
+            // it), and nothing over a camera that is itself below this floor; otherwise as before.
+            hide = !Suspended && !onOrAbove && (useCam
+                ? camLocal.y > standY - 0.1f && (Over(camLocal, camLocal) || AnyCovers(true, camLocal))
+                : AnyCovers(false, camLocal));
+        else
+        {
+            hide = !stay && useCam && Over(camLocal, camLocal);
+            if (!hide && !stay) hide = AnyCovers(useCam, camLocal);
+        }
         if (hide == hidden) return;
         hidden = hide;
         foreach (var r in renderers)
@@ -58,6 +70,33 @@ public class RoofFade : MonoBehaviour
             r.enabled = !hidden || keepShadow;
             r.shadowCastingMode = hidden ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
         }
+    }
+
+    bool AnyCovers(bool useCam, Vector3 camLocal)
+    {
+        foreach (var c in CrewRegistry.All)
+            if (!c.IsBot && Covers(Local(c.Position), useCam, camLocal)) return true;
+        foreach (var m in ThirdPersonMover.All)
+            if (m != null && Covers(Local(m.transform.position), useCam, camLocal)) return true;
+        return false;
+    }
+
+    /// <summary>Whether any player is up off the deck, and whether one stands on this floor or higher.</summary>
+    bool SomeoneUpstairs(out bool onOrAbove)
+    {
+        bool any = false;
+        onOrAbove = false;
+        foreach (var c in CrewRegistry.All)
+            if (!c.IsBot) Check(Local(c.Position), ref any, ref onOrAbove);
+        foreach (var m in ThirdPersonMover.All)
+            if (m != null) Check(Local(m.transform.position), ref any, ref onOrAbove);
+        return any;
+    }
+
+    void Check(Vector3 p, ref bool any, ref bool onOrAbove)
+    {
+        if (p.y > 2f) any = true;
+        if (p.y > standY - 0.4f) onOrAbove = true;
     }
 
     /// <summary>The camera is inside the superstructure's footprint and below its ceiling (ship-local).</summary>

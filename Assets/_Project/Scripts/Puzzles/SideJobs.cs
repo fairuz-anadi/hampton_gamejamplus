@@ -290,6 +290,7 @@ public partial class SideJobs : MonoBehaviour
 
     void BuildSafe(VoyageMystery run, MysteryPlacement.Site site)
     {
+        if (BuildSecretRoom(run, site)) return; // the password now opens the Captain's secret room (SideJobs.SecretRoom.cs)
         var safe = Prop("SideJob_Safe", site.Position, MysteryPlacement.SafeSize, new Color(0.2f, 0.22f, 0.25f));
         safe.rotation = site.Rotation;
         Block(safe, new Vector3(0f, 0.5f, -0.31f), new Vector3(0.22f, 0.22f, 0.04f), new Color(0.8f, 0.66f, 0.3f), false);

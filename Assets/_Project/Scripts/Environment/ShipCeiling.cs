@@ -56,6 +56,9 @@ public static class ShipCeiling
         var s = Ship;
         if (s == null) return maxDist;
         Vector3 o = s.InverseTransformPoint(origin), d = s.InverseTransformDirection(dir);
+        // Up on the floors over the deck, UpperDecksOpen has given them real walls and floors: those hold the camera.
+        if (UpperDecksOpen.Ready && o.y > CeilingY + 0.2f && Mathf.Abs(o.x) < HalfWidth + 0.4f && o.z > FromZ - 0.5f && o.z < ToZ + 0.5f)
+            return maxDist;
         float best;
         if (RecordsDeck.Instance == null)
             best = Enter(o, d, maxDist, new Vector3(-HalfWidth, CeilingY, FromZ), new Vector3(HalfWidth, TopY, ToZ));

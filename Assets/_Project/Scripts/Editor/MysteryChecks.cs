@@ -109,7 +109,7 @@ public static class MysteryChecks
                 "Crew roles or the witness's duty changed when replaying the same seed.");
             Require(run.DiscoveredBySeat.Count == 0 && run.WitnessSharedWith == 0 && run.PasswordAttempts == 0 && !run.ArchiveOpened && !run.CaptainAware,
                 "Restart kept investigation progress.");
-            Require(GameObject.Find("SideJob_Safe") != null, "The archive is absent from the rebuilt ship.");
+            Require(GameObject.Find("SecretRoom") != null || GameObject.Find("SideJob_Safe") != null, "The archive is absent from the rebuilt ship.");
             Finish(null);
         }
         catch (Exception exception) { Finish(exception.Message); }
