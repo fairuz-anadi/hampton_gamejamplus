@@ -30,7 +30,20 @@ public class Interactor : MonoBehaviour
     {
         get
         {
-            if (carriedItem != null) return "Drop";
+            // Carry orders (playtest: two tasks at once and "Hold the wheel" showed instead, so the log was missed):
+            // say what E does with the item, and that delivering is standing at the desk, not pressing.
+            if (carriedItem != null)
+            {
+                var desk = DeliveryStation();
+                if (desk is Station broken && broken.IsBroken && InDeliveryRange(desk))
+                    return $"The {HudText.StationName(desk.Type)} is broken  ·  E puts it down, then hold E to fix it";
+                if (desk is Station ds && InDeliveryRange(desk))
+                    return ds.IsDone ? $"Delivered!  ·  {HudText.KeyFor(HudText.Key.Report, this)} to report it done"
+                                     : $"Delivering...  {Mathf.RoundToInt(ds.Progress01 * 100f)}%  ·  stay here";
+                return desk != null ? $"Take it to the {HudText.StationName(desk.Type)}  ·  E drops it" : "Drop";
+            }
+            var pick = FindNearestCarryItem(mineOnly: true);
+            if (pick != null) return "Pick up " + CarryName(pick);
             if (NearestStation == null) return "";
             if (NearestStation is Wheel w && w.SteeringOpen)
                 return w.IsBroken ? "Repair Wheel" : "Steer  ·  hold + Left/Right";
@@ -75,7 +88,9 @@ public class Interactor : MonoBehaviour
 
         if (carriedItem != null)
         {
-            if (justPressed)
+            // At the delivery desk E would only throw the delivery away: ignore it there.
+            var desk = DeliveryStation();
+            if (justPressed && !(desk != null && !desk.IsBroken && InDeliveryRange(desk)))
             {
                 carriedItem.Drop();
                 carriedItem = null;
@@ -148,13 +163,29 @@ public class Interactor : MonoBehaviour
         return best;
     }
 
-    ICarryItem FindNearestCarryItem()
+    /// <summary>Where the carried item goes, or null (an ice warning, or nothing in hand).</summary>
+    IStation DeliveryStation() => carriedItem is CarryItem ci && ci.Order != null ? StationRegistry.Get(ci.Order.deliverTo) : null;
+
+    // Same reach as CarryItem's own delivery check (pickupRange 1.5 + 1).
+    bool InDeliveryRange(IStation desk) => Vector3.Distance(transform.position, desk.Position) <= 2.5f;
+
+    static string CarryName(ICarryItem item) => item is CarryItem ci ? ci.name switch
+    {
+        "CaptainsLog" => "the Captain's log",
+        "PassengerList" => "the passenger list",
+        _ => "it",
+    } : "the ice warning";
+
+    ICarryItem FindNearestCarryItem(bool mineOnly = false)
     {
         ICarryItem best = null;
         float bestDist = range;
+        var mine = mineOnly ? OrderDirector.Instance?.GetOrderFor(actor) : null;
+        if (mineOnly && (mine == null || !mine.Data.isCarry)) return null;
         foreach (var item in Object.FindObjectsByType<CarryItem>())
         {
             if (item.IsCarried) continue;
+            if (mineOnly && item.Order != mine.Data) continue;
             float dist = Vector3.Distance(transform.position, item.Position);
             if (dist <= bestDist)
             {
@@ -164,7 +195,7 @@ public class Interactor : MonoBehaviour
         }
         foreach (var item in Object.FindObjectsByType<IceWarningCarry>())
         {
-            if (item.IsCarried) continue;
+            if (item.IsCarried || mineOnly) continue;
             float dist = Vector3.Distance(transform.position, item.Position);
             if (dist <= bestDist)
             {

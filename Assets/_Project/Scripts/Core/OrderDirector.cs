@@ -54,6 +54,7 @@ public class OrderDirector : MonoBehaviour
     };
     float nextIssueAt;
     bool running;
+    float part2Stretch = 1f;
 
     public IReadOnlyList<OrderData> Orders => orders;
     public IReadOnlyList<ActiveOrder> Active => active;
@@ -71,6 +72,13 @@ public class OrderDirector : MonoBehaviour
             orders = Resources.LoadAll<OrderData>("Orders").OrderBy(o => o.name).ToList();
         if (orders.Count == 0)
             Debug.LogWarning("[OrderDirector] No OrderData found in Resources/Orders.");
+
+        // Mentor: "the door job comes up 3 or 4 times, it's repetitive". Order 8 ("Open door four again") is the same
+        // two levers as order 3, so it's left out; Part 2's gaps stretch to keep the part as long as before, so the
+        // three ice warnings still land in it.
+        int part2 = orders.Count(o => o.part == 2);
+        if (orders.RemoveAll(o => o.name.Contains("OpenDoorFour")) > 0)
+            part2Stretch = part2 / (float)Mathf.Max(1, orders.Count(o => o.part == 2));
     }
 
     void OnDestroy()
@@ -146,7 +154,8 @@ public class OrderDirector : MonoBehaviour
     /// <summary>The gap before the next order depends on which part that order belongs to.</summary>
     float NextInterval()
     {
-        var range = nextIndex < orders.Count && orders[nextIndex].part == 2 ? offPartInterval : issueInterval;
+        bool part2 = nextIndex < orders.Count && orders[nextIndex].part == 2;
+        var range = part2 ? offPartInterval * part2Stretch : issueInterval;
         return Random.Range(range.x, range.y);
     }
 

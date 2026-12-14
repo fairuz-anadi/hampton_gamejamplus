@@ -10,7 +10,7 @@ public class LampShadowBudget : MonoBehaviour
     [Tooltip("How many of the nearest lamps cast shadows at once.")]
     [Range(0, 8)] public int shadowedLamps = 4;
     [Tooltip("Seconds between re-sorting the lamps by distance.")]
-    [Min(0.05f)] public float interval = 0.25f;
+    [Min(0.05f)] public float interval = 0.5f;
 
     Light[] lamps = new Light[0];
     float next;
@@ -36,7 +36,12 @@ public class LampShadowBudget : MonoBehaviour
             int closer = 0;
             for (int j = 0; j < lamps.Length; j++)
                 if (j != i && lamps[j] != null && (lamps[j].transform.position - eye).sqrMagnitude < d) closer++;
-            var want = closer < shadowedLamps ? LightShadows.Soft : LightShadows.None;
+            // Hysteresis: a lamp gets shadows among the closest few, but only loses them once it has dropped two
+            // places further. Without it, walking between two lamps swapped their shadows back and forth and the
+            // room's lighting visibly jumped (mentor: a light keeps going off and on).
+            bool has = lamps[i].shadows != LightShadows.None;
+            bool keep = has ? closer < shadowedLamps + 2 : closer < shadowedLamps;
+            var want = keep ? LightShadows.Soft : LightShadows.None;
             if (lamps[i].shadows != want) lamps[i].shadows = want;
         }
     }

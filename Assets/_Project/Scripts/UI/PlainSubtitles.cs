@@ -73,12 +73,29 @@ public class PlainSubtitles : MonoBehaviour
         subs.stripMinHeight = StripMinHeight;
         subs.padding = new Vector2(subs.padding.x, PaddingY);
 
+        // Stage directions (*hic*, *clink*) aren't words he says: they don't show, and their recordings were trimmed
+        // to stop before them (mentor: "the Captain's voice reads out what's inside the asterisks").
+        if (subs.line.text.IndexOf('*') >= 0) subs.line.text = WithoutDirections(subs.line.text);
+
         // Each new line (the bar empties the text, then types it out) fades in.
         int len = subs.line.text.Length;
         if (lastLength.TryGetValue(subs, out int was) && was == 0 && len > 0) lineStart[subs] = Time.unscaledTime;
         lastLength[subs] = len;
         float since = lineStart.TryGetValue(subs, out float at) ? Time.unscaledTime - at : FadeSeconds;
         subs.line.canvasRenderer.SetAlpha(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(since / FadeSeconds)));
+    }
+
+    /// <summary>The line without *stage directions*, including one still being typed ("... *hi").</summary>
+    public static string WithoutDirections(string text)
+    {
+        var sb = new System.Text.StringBuilder(text.Length);
+        bool inside = false;
+        foreach (char c in text)
+        {
+            if (c == '*') { inside = !inside; continue; }
+            if (!inside) sb.Append(c);
+        }
+        return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), @"[ \t]{2,}", " ").TrimEnd();
     }
 
     void Words(Text t, bool visible)

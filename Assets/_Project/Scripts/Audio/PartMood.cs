@@ -228,9 +228,11 @@ public class PartMood : MonoBehaviour
             float f = 1f;
             if (o.flicker > 0f)
             {
-                // Each lamp flickers on its own; a deep dip now and then sells "the power is failing".
-                float n = Mathf.PerlinNoise(time * 7f, i * 3.7f);
-                f = Mathf.Lerp(1f, n < 0.25f ? 0.15f : 0.7f + 0.6f * n, o.flicker);
+                // Each lamp wavers on its own, slowly. It used to dip to 15 % now and then ("the power is failing"),
+                // which in a small room read as the light switching off and on (mentor: the light by the coal keeps
+                // going off and on), so now it only breathes between about 70 % and 110 %.
+                float n = Mathf.PerlinNoise(time * 1.6f, i * 3.7f);
+                f = Mathf.Lerp(1f, 0.7f + 0.4f * n, o.flicker);
             }
             l.color = o.lampColor;
             l.intensity = lampMaxIntensity * o.lampStrength * lampLevel * f;

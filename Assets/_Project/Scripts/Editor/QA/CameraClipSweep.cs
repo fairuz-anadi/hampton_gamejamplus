@@ -177,6 +177,9 @@ public static class CameraClipSweep
         var fTilt = typeof(AutoFollowCamera).GetField("tilt", BindingFlags.NonPublic | BindingFlags.Instance);
         var fLookPitch = typeof(AutoFollowCamera).GetField("lookPitch", BindingFlags.NonPublic | BindingFlags.Instance);
 
+        var fade = Object.FindAnyObjectByType<CameraPropFade>(); // props in the way draw only their shadow
+        if (fade != null) fade.Apply();
+        report.Append(fade != null ? $"  CameraPropFade on: watching {fade.Watching} props\n" : "  CameraPropFade not found\n");
         var spots = Spots(ship);
         report.Append($"  {spots.Count} spots on the walkable deck x {360 / 30} headings x {Tilts.Length} tilts = {spots.Count * 12 * Tilts.Length} camera poses\n");
         report.Append($"  Probe colliders on {probes.Count} meshes. Camera: near plane {camera.nearClipPlane} m, FOV {camera.fieldOfView}\n");
@@ -196,6 +199,7 @@ public static class CameraClipSweep
                 fTilt.SetValue(follow, tiltWant); fLookPitch.SetValue(follow, tiltWant);
                 for (float t = 0f; t < SettleSeconds; t += Dt) follow.Tick(Dt);
                 poses++;
+                if (fade != null) fade.Apply();
                 var f = Probe(follow, camera, spot, ship);
                 if (f != null) { f.yaw = yawWant; f.tilt = tiltWant; fails.Add(f); }
             }
@@ -258,7 +262,7 @@ public static class CameraClipSweep
                 if (col.transform.IsChildOf(root) || col is CharacterController || col.GetComponentInParent<ICrewActor>() != null) continue;
                 var src = col.gameObject.layer == ProbeLayer && col.transform.parent != null ? col.transform.parent : col.transform;
                 var r = src.GetComponent<Renderer>();
-                if (r != null && !r.enabled) continue; // hidden by RoofFade: not on screen anyway
+                if (r != null && (!r.enabled || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly)) continue; // hidden (RoofFade, CameraPropFade): not on screen
                 var size = (r != null ? r.bounds : col.bounds).size;
                 bool prop = Mathf.Max(size.x, Mathf.Max(size.y, size.z)) < PropSize;
                 string k = kind;

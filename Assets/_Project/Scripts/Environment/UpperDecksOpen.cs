@@ -235,6 +235,19 @@ public class UpperDecksOpen : MonoBehaviour
                 else c.position += ship.forward * 0.45f; // cabin rug: its corner sat under the bed's foot
             }
         }
+        // Top deck chairs: the back rest was tilted the wrong way (its high end on the seat, sloping down to the deck),
+        // so from a distance it read as a loose plank lying beside the chair (mentor: props floating). Lean it back.
+        foreach (float z in Bays)
+        {
+            var top = Bay(z, "TopDeck");
+            if (top == null) continue;
+            foreach (Transform c in top)
+            {
+                if (c.name != "DeckChair") continue;
+                var back = c.Find("Back");
+                if (back != null) back.localRotation = Quaternion.Euler(35f, 0f, 0f);
+            }
+        }
         var stair = ship.Find("RecordsDeck/RecordsStair");
         var aft = Bay(40f, "Cabins")?.Find("AftCeiling");
         if (stair != null && aft != null) TrimClear(ship, aft, stair);

@@ -10,7 +10,8 @@ using UnityEngine.UI;
 /// order. Each one is a number code worked out from clues on the deck, new every run:
 ///   The purser's safe (records deck): company filing marks from the voyage's shared case.
 ///   The cargo locker (corridor):       add up the numbers stencilled on three crates along the promenade.
-///   The signal lamp (bow):             count the lamp's blinks (three groups) and enter them at the signal box.
+///   The signal lamp (bow):             flash the lamp's colours back to it at the signal box (SignalGame; it used
+///                                      to be counting blinks, which the mentor found a weird, unfindable task).
 /// Opening each one turns up a small piece of the story. Optional: nothing is lost by skipping them, and the Captain's
 /// orders always come first. Props are built in code where there's free deck; E on them reads a clue or opens the
 /// lock (CodeLock). The archive uses authored sockets, independently of the side-job queue.
@@ -66,6 +67,8 @@ public partial class SideJobs : MonoBehaviour
     Renderer lampBulb;
     Light lampLight;
     string lampCode;
+    readonly Material[] signalBulbs = new Material[3];
+    int signalShown = -1;
     Material bulbOn, bulbOff;
 
     // The prompt over whatever's in reach.
@@ -93,6 +96,7 @@ public partial class SideJobs : MonoBehaviour
         if (Instance == this) Instance = null;
         Destroy(bulbOn);
         Destroy(bulbOff);
+        foreach (var m in signalBulbs) if (m != null) Destroy(m);
     }
 
     void OnEnable() => GameEvents.OrderResolved += OnInvestigatorReport;
@@ -110,9 +114,12 @@ public partial class SideJobs : MonoBehaviour
 
         Destroy(bulbOn);
         Destroy(bulbOff);
+        for (int i = 0; i < signalBulbs.Length; i++) { Destroy(signalBulbs[i]); signalBulbs[i] = null; }
+        SignalGame.Close();
         lampBulb = null;
         lampLight = null;
         props.Clear();
+        outlined.Clear();
         jobs.Clear();
         taken.Clear();
         wasHeld.Clear();
@@ -145,6 +152,7 @@ public partial class SideJobs : MonoBehaviour
         WatchRecordsStairs();
         BlinkLamp();
         Interact();
+        MarkOptional();
     }
 
     // ---------- Using the props ----------
@@ -186,7 +194,7 @@ public partial class SideJobs : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
         var rig = GameplayCameraRig.Instance;
         var camera = nearWho != null && rig != null ? rig.CameraFor(nearWho.transform.position) : Camera.main;
-        bool show = nearWho != null && !CodeLock.IsOpenFor(nearWho) && !ClueCloseUp.IsOpenFor(nearWho.GetComponent<ICrewActor>()) && camera != null;
+        bool show = nearWho != null && !CodeLock.IsOpenFor(nearWho) && !SignalGame.IsOpenFor(nearWho) && !ClueCloseUp.IsOpenFor(nearWho.GetComponent<ICrewActor>()) && camera != null;
         promptGroup.alpha = Mathf.MoveTowards(promptGroup.alpha, show ? 1f : 0f, dt * 6f);
         if (show)
         {
@@ -199,7 +207,7 @@ public partial class SideJobs : MonoBehaviour
     /// <summary>Free hands and nothing else wanting their E: no station, no Captain, no bottle, no open card.</summary>
     static bool CanUse(ICrewActor actor, Component who)
     {
-        if (CaptainTalk.IsOpen || ChartView.IsOpen || CodeLock.IsOpenFor(who) || ClueCloseUp.IsOpenFor(actor) || PartCard.IsShowing
+        if (CaptainTalk.IsOpen || ChartView.IsOpen || CodeLock.IsOpenFor(who) || SignalGame.IsOpenFor(who) || ClueCloseUp.IsOpenFor(actor) || PartCard.IsShowing
             || (PauseMenu.Instance != null && PauseMenu.Instance.IsPaused)) return false;
         var it = who.GetComponent<Interactor>();
         if (it != null && (it.NearestStation != null || it.IsCarrying || it.IsSteering)) return false;
@@ -216,6 +224,11 @@ public partial class SideJobs : MonoBehaviour
         nextOfferAt = Time.time + gap;
         offering = false;
         ClueCloseUp.Show(job.Lock, who, job.RewardTitle, job.RewardLines);
+        if (Juice.Instance != null && job.Lock != null)
+        {
+            Juice.Instance.Burst(job.Lock.position + Vector3.up * 1.2f, OptionalTeal, 30);
+            Juice.Instance.Word(job.Lock.position, "SOLVED!", OptionalTeal);
+        }
         Debug.Log($"[SideJobs] Solved: {job.Title}");
     }
 
@@ -429,7 +442,7 @@ public partial class SideJobs : MonoBehaviour
     {
         var boxPos = FloorSpot(72.4f, 75.6f, new Vector3(0.6f, 1.1f, 0.5f));
         if (boxPos == null) return;
-        lampCode = $"{rnd.Next(1, 5)}{rnd.Next(1, 5)}{rnd.Next(1, 5)}";
+        lampCode = "signal";
 
         var box = Prop("SideJob_SignalBox", boxPos.Value, new Vector3(0.6f, 1.1f, 0.5f), new Color(0.45f, 0.12f, 0.1f));
         Words(box, new Vector3(0f, 0.9f, -0.26f), "SIGNAL", 0.004f, new Color(0.95f, 0.92f, 0.8f), 40);
@@ -445,6 +458,7 @@ public partial class SideJobs : MonoBehaviour
         lampBulb = bulb.GetComponent<Renderer>();
         bulbOn = Unlit(new Color(1f, 0.92f, 0.6f));
         bulbOff = Unlit(new Color(0.18f, 0.16f, 0.12f));
+        for (int i = 0; i < 3; i++) signalBulbs[i] = Unlit(SignalGame.Colours[i]);
         lampBulb.sharedMaterial = bulbOff;
         lampLight = new GameObject("LampLight", typeof(Light)).GetComponent<Light>();
         lampLight.transform.SetParent(bulb.transform, false);
@@ -462,7 +476,7 @@ public partial class SideJobs : MonoBehaviour
             RewardTitle = "THE LAMP ANSWERS",
             RewardLines = new[] { "Three short. Three long. Three short.", "Someone out there is asking for help." },
         };
-        job.Steps = new System.Func<string>[] { () => "Count the lamp's blinks", () => "Enter them · signal box", () => "Answered" };
+        job.Steps = new System.Func<string>[] { () => "Find the flashing lamp · bow", () => "Flash its colours back · signal box", () => "Answered" };
         job.Step = () => job.Done ? 2 : nearBox ? 1 : 0;
         jobs.Add(job);
         var watch = box.gameObject.AddComponent<SeenWhenNear>();
@@ -471,34 +485,26 @@ public partial class SideJobs : MonoBehaviour
         AddProp(box, "Use the signal box", who =>
         {
             if (job.Done) { ClueCloseUp.Show(box, who, job.RewardTitle, job.RewardLines); return; }
-            CodeLock.Open("SIGNAL BOX", job.Code, box, who, () => Solved(job, who));
+            SignalGame.Open(box, who, c => signalShown = c, () => Solved(job, who));
         });
     }
 
-    /// <summary>The lamp blinks its code while its job is on offer: 3 groups of 1-4 flashes, then a long rest.</summary>
+    /// <summary>While its job is on offer the lamp is a beacon you can find: a slow double flash, like a ship
+    /// calling. While someone plays the signal box, SignalGame drives it (signalShown: a colour, or -1 for dark).</summary>
     void BlinkLamp()
     {
         if (lampBulb == null) return;
         var cur = Current;
-        bool on = false;
-        if (cur != null && cur.Code == lampCode && !cur.Done)
+        int colour = -1;
+        if (SignalGame.IsOpen) colour = signalShown;
+        else if (cur != null && cur.Code == lampCode && !cur.Done)
         {
-            const float Flash = 0.35f, Dark = 0.4f, Between = 1.4f, Rest = 3f;
-            float cycle = Rest;
-            foreach (char ch in lampCode) cycle += (ch - '0') * (Flash + Dark) + Between;
-            float t = Mathf.Repeat(Time.time, cycle);
-            foreach (char ch in lampCode)
-            {
-                int n = ch - '0';
-                float len = n * (Flash + Dark);
-                if (t < len) { on = Mathf.Repeat(t, Flash + Dark) < Flash; break; }
-                t -= len;
-                if (t < Between) break;
-                t -= Between;
-            }
+            float t = Mathf.Repeat(Time.time, 2.4f);
+            if (t < 0.25f || (t > 0.45f && t < 0.7f)) colour = 2;
         }
-        lampBulb.sharedMaterial = on ? bulbOn : bulbOff;
-        lampLight.intensity = on ? 3f : 0f;
+        lampBulb.sharedMaterial = colour >= 0 && signalBulbs[colour] != null ? signalBulbs[colour] : bulbOff;
+        lampLight.intensity = colour >= 0 ? 3.5f : 0f;
+        if (colour >= 0) lampLight.color = SignalGame.Colours[colour];
     }
 
     // ---------- Finding free deck ----------
