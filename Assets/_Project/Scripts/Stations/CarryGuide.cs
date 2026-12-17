@@ -7,8 +7,9 @@ using UnityEngine.UI;
 /// Carry orders you can't miss (mentor playtest: with two tasks at once the Captain's log at the wheel went unnoticed,
 /// and "judges play once; if they miss it they'll mark it as a bug"). The log and the passenger list were a flat grey
 /// card hovering over the station. On Ship load each CarryItem becomes a proper book (leather cover, cream pages)
-/// with a gold outline, and while its order is live and nobody holds it, it bobs and turns, the outline pulses and a
-/// label floats over it: "E  Pick up the Captain's log". The prompt and E-at-the-desk fixes live in Interactor.
+/// lying on a table: the log on a little stand beside the wheel, the list on the wireless desk (second round: "why is this
+/// still floating? keep it on the table and point at it"). While its order is live and nobody holds it, it gets a
+/// gold outline, a yellow circle round it and a label: "E  Pick up the Captain's log". Otherwise it just lies there. The prompt and E-at-the-desk fixes live in Interactor.
 /// Runtime only; scenes untouched. Owner: Anadi.
 /// </summary>
 public class CarryGuide : MonoBehaviour
@@ -26,7 +27,55 @@ public class CarryGuide : MonoBehaviour
     {
         if (scene.name != "Ship") return;
         foreach (var item in FindObjectsByType<CarryItem>(FindObjectsInactive.Include))
-            if (item.GetComponent<CarryGuide>() == null) item.gameObject.AddComponent<CarryGuide>();
+            if (item.GetComponent<CarryGuide>() == null)
+            {
+                RestOnTable(item); // now, before CrewRoster bakes the NavMesh: the crew walk round the stand
+                item.gameObject.AddComponent<CarryGuide>();
+            }
+    }
+
+    const float StandTop = 0.84f, DeskTop = 0.9f, HalfCover = 0.0175f;
+
+    static void RestOnTable(CarryItem item)
+    {
+        bool log = item.name == "CaptainsLog";
+        var station = GameObject.Find(log ? "Station_Wheel" : item.name == "PassengerList" ? "Station_Wireless" : "");
+        if (station == null) return;
+        var s = station.transform;
+        // Station-local: beside the wheel, between it and the binnacle; on the desk's front edge, under the dials.
+        var at = log ? new Vector3(-1.5f, StandTop, -0.1f) : new Vector3(0.36f, DeskTop, 0.45f);
+        if (log) BuildStand(s, new Vector3(at.x, 0f, at.z));
+        item.SetHome(s.TransformPoint(at + Vector3.up * (HalfCover + 0.002f)), s.rotation * Quaternion.Euler(0f, log ? 14f : -8f, 0f));
+    }
+
+    /// <summary>A small wooden reading stand in the wheel's own wood.</summary>
+    static void BuildStand(Transform station, Vector3 at)
+    {
+        var stand = new GameObject("LogStand").transform;
+        stand.SetParent(station.parent, false); // not under the station: its gold outline is for the wheel
+        stand.SetPositionAndRotation(station.TransformPoint(at), station.rotation);
+        var pedestal = station.Find("Pedestal");
+        var wood = pedestal != null ? pedestal.GetComponent<MeshRenderer>().sharedMaterial : null;
+        void Wood(string part, Vector3 pos, Vector3 size)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = part;
+            DestroyImmediate(go.GetComponent<Collider>()); // gone before the NavMesh bake; one box for all of it below
+            go.transform.SetParent(stand, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = size;
+            if (wood != null) go.GetComponent<MeshRenderer>().sharedMaterial = wood;
+        }
+        Wood("Top", new Vector3(0f, StandTop - 0.025f, 0f), new Vector3(0.6f, 0.05f, 0.66f));
+        Wood("Apron", new Vector3(0f, StandTop - 0.09f, 0f), new Vector3(0.48f, 0.08f, 0.54f));
+        Wood("Leg", new Vector3(0f, 0.4f, 0f), new Vector3(0.14f, 0.7f, 0.14f));
+        Wood("Foot", new Vector3(0f, 0.07f, 0f), new Vector3(0.42f, 0.06f, 0.42f));
+        var body = stand.gameObject.AddComponent<BoxCollider>();
+        body.center = new Vector3(0f, StandTop * 0.5f, 0f);
+        body.size = new Vector3(0.5f, StandTop, 0.56f);
+        var mod = stand.gameObject.AddComponent<Unity.AI.Navigation.NavMeshModifier>();
+        mod.overrideArea = true;
+        mod.area = UnityEngine.AI.NavMesh.GetAreaFromName("Not Walkable");
     }
 
     CarryItem item;
@@ -35,6 +84,9 @@ public class CarryGuide : MonoBehaviour
     RectTransform label;
     Text labelText;
     CanvasGroup labelGroup;
+    RectTransform ring;
+    CanvasGroup ringGroup;
+    Material onTop;
     float shown;
 
     /// <summary>True while its order is live and the item waits to be picked up (for checks).</summary>
@@ -45,6 +97,47 @@ public class CarryGuide : MonoBehaviour
         item = GetComponent<CarryItem>();
         BuildBook();
         BuildLabel();
+        BuildRing();
+    }
+
+    /// <summary>A yellow circle facing the camera round the book, drawn over whatever is in front of it.</summary>
+    void BuildRing()
+    {
+        var canvas = new GameObject("PickUpRing", typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup)).GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.sortingOrder = 44;
+        ring = (RectTransform)canvas.transform;
+        ring.sizeDelta = new Vector2(256f, 256f);
+        ringGroup = canvas.GetComponent<CanvasGroup>();
+        ringGroup.alpha = 0f;
+        ringGroup.blocksRaycasts = false;
+        onTop = new Material(Shader.Find("UI/Default"));
+        onTop.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
+        var img = new GameObject("Ring", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        img.rectTransform.SetParent(ring, false);
+        img.rectTransform.sizeDelta = new Vector2(256f, 256f);
+        img.sprite = RingSprite();
+        img.material = onTop;
+        img.color = new Color(1f, 0.85f, 0.2f);
+        foreach (var g in label.GetComponentsInChildren<Image>()) g.material = onTop;
+        // The label's letters stay on the normal material; they stand clear of the book.
+    }
+
+    static Sprite ringSprite;
+
+    static Sprite RingSprite()
+    {
+        if (ringSprite != null) return ringSprite;
+        const int size = 256;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "PickUpRing" };
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(size * 0.5f, size * 0.5f));
+            tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(6.5f - Mathf.Abs(d - 118f)))); // 13 px wide, soft edge
+        }
+        tex.Apply();
+        return ringSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
     }
 
     void BuildBook()
@@ -125,6 +218,8 @@ public class CarryGuide : MonoBehaviour
     void OnDestroy()
     {
         if (label != null) Destroy(label.gameObject);
+        if (ring != null) Destroy(ring.gameObject);
+        if (onTop != null) Destroy(onTop);
         if (outline != null) Destroy(outline);
     }
 
@@ -144,19 +239,22 @@ public class CarryGuide : MonoBehaviour
         Calling = order != null && !item.IsCarried;
         shown = Mathf.MoveTowards(shown, Calling ? 1f : 0f, Time.deltaTime * 3f);
 
-        // Bob and slowly turn while it waits; still in the carrier's hands.
+        // It lies still on its table; only the outline and the circle move.
         float t = Time.time;
-        book.localPosition = Vector3.up * (0.08f * shown * Mathf.Sin(t * 2.4f));
-        book.localRotation = Quaternion.Euler(0f, shown > 0.01f ? t * 40f : 0f, 0f);
-        if (outline != null) outline.SetFloat("_OutlineWidth", (0.6f + 2.4f * shown) * (0.8f + 0.2f * Mathf.Sin(t * 5f)));
+        if (outline != null) outline.SetFloat("_OutlineWidth", 3f * shown * (0.8f + 0.2f * Mathf.Sin(t * 5f)));
 
         var cam = Camera.main;
         if (label == null || cam == null) return;
         float distance = Vector3.Distance(cam.transform.position, transform.position);
-        labelGroup.alpha = Mathf.MoveTowards(labelGroup.alpha, Calling ? 1f : 0f, Time.deltaTime * 4f);
+        // From across the ship the TaskPointer leads there; the circle and label take over in the room itself.
+        bool call = Calling && distance < 14f;
+        labelGroup.alpha = Mathf.MoveTowards(labelGroup.alpha, call ? 1f : 0f, Time.deltaTime * 4f);
+        ringGroup.alpha = labelGroup.alpha;
         if (labelGroup.alpha <= 0f) return;
+        ring.SetPositionAndRotation(transform.position + Vector3.up * 0.04f, cam.transform.rotation);
+        ring.localScale = Vector3.one * ((0.86f + 0.07f * Mathf.Sin(t * 4f)) / 256f); // metres across
         label.position = transform.position + Vector3.up * (0.75f + 0.06f * Mathf.Sin(t * 3f));
-        label.rotation = Quaternion.LookRotation(label.position - cam.transform.position);
+        label.rotation = cam.transform.rotation; // square to the screen: aimed at the lens it leaned over near the edges
         label.localScale = Vector3.one * Mathf.Clamp(distance * 0.00055f, 0.0016f, 0.006f);
         var who = order?.Assignee as Component;
         string key = HudText.KeyFor(HudText.Key.Interact, who);

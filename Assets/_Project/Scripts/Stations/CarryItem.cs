@@ -29,6 +29,14 @@ public class CarryItem : MonoBehaviour, ICarryItem
         homeRotation = transform.rotation;
     }
 
+    /// <summary>Where it waits between orders (CarryGuide rests it on a table). Carried, it goes there when it's let go.</summary>
+    public void SetHome(Vector3 position, Quaternion rotation)
+    {
+        homePosition = position;
+        homeRotation = rotation;
+        if (!IsCarried) transform.SetPositionAndRotation(position, rotation);
+    }
+
     void OnEnable()
     {
         GameEvents.OrderIssued += OnOrderIssued;

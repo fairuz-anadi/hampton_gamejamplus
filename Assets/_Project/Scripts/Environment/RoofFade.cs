@@ -3,16 +3,17 @@ using UnityEngine.Rendering;
 
 /// <summary>
 /// Part of the ship you see from outside that never blocks the view: while a player stands under it, or it sits
-/// between a player and the camera, or the camera is over it, it hides. keepShadow hides it as shadow-only (it
-/// vanishes but still shades what's under it, like a roof); otherwise it goes completely, so you can look down into
-/// the floor beneath. Bounds are in the ship's local X/Z, widened by margin. Built by ShipDeckBuilder. Owner: Anadi.
+/// between a player and the camera, or the camera is over it, it hides. Hidden parts always
+/// keep their shadow: they used to go completely (keepShadow off: the upper cabins and the top deck), and each time the
+/// camera moved under or away from one, the sun came in or went out on the floor below (mentor: "there's a light behind
+/// Arthur, then there isn't"). Bounds are in the ship's local X/Z, widened by margin. Built by ShipDeckBuilder. Owner: Anadi.
 /// </summary>
 public class RoofFade : MonoBehaviour
 {
     public Vector2 roomMin, roomMax;
     [Tooltip("Metres of slack round the bounds (doorway flicker, or opening up the neighbouring bays too).")]
     public float margin = 0.6f;
-    [Tooltip("Hidden as shadow-only, so what's under it stays shaded. Off: hidden completely.")]
+    [Tooltip("No longer used: hidden parts always keep their shadow, or the light below them jumps. Kept for the prefab.")]
     public bool keepShadow = true;
     [Tooltip("A camera higher than this above the ship (the opening's aerial shots) sees the whole thing.")]
     public float cameraAbove = 14f;
@@ -26,15 +27,29 @@ public class RoofFade : MonoBehaviour
     [System.NonSerialized] public float standY = float.PositiveInfinity;
 
     /// <summary>Picks up parts added at runtime (UpperDecksOpen's stairs and slabs).</summary>
-    public void Refresh() => renderers = GetComponentsInChildren<Renderer>(true);
+    public void Refresh()
+    {
+        if (hidden) SetHidden(false); // remember how each part really looks, not how it hides
+        Gather();
+    }
+
+    void Gather()
+    {
+        renderers = GetComponentsInChildren<Renderer>(true);
+        shadows = new ShadowCastingMode[renderers.Length];
+        shown = new bool[renderers.Length];
+        for (int i = 0; i < renderers.Length; i++) { shadows[i] = renderers[i].shadowCastingMode; shown[i] = renderers[i].enabled; }
+    }
 
     Renderer[] renderers;
+    ShadowCastingMode[] shadows; // how each part casts when it's drawn
+    bool[] shown;                // parts other scripts switched off stay off
     Transform ship;
     bool hidden;
 
     void Awake()
     {
-        renderers = GetComponentsInChildren<Renderer>(true);
+        Gather();
         var mood = GetComponentInParent<PartMood>();
         ship = mood != null ? mood.transform : transform.root; // the ShipDeck root, whatever the scene parents it under
     }
@@ -62,13 +77,18 @@ public class RoofFade : MonoBehaviour
             hide = !stay && useCam && Over(camLocal, camLocal);
             if (!hide && !stay) hide = AnyCovers(useCam, camLocal);
         }
-        if (hide == hidden) return;
+        if (hide != hidden) SetHidden(hide);
+    }
+
+    void SetHidden(bool hide)
+    {
         hidden = hide;
-        foreach (var r in renderers)
+        for (int i = 0; i < renderers.Length; i++)
         {
-            if (r == null) continue;
-            r.enabled = !hidden || keepShadow;
-            r.shadowCastingMode = hidden ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            var r = renderers[i];
+            if (r == null || !shown[i]) continue;
+            if (shadows[i] == ShadowCastingMode.Off) r.enabled = !hide; // it never shaded anything: just gone
+            else r.shadowCastingMode = hide ? ShadowCastingMode.ShadowsOnly : shadows[i];
         }
     }
 

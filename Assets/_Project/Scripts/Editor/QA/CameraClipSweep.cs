@@ -184,6 +184,12 @@ public static class CameraClipSweep
         report.Append($"  {spots.Count} spots on the walkable deck x {360 / 30} headings x {Tilts.Length} tilts = {spots.Count * 12 * Tilts.Length} camera poses\n");
         report.Append($"  Probe colliders on {probes.Count} meshes. Camera: near plane {camera.nearClipPlane} m, FOV {camera.fieldOfView}\n");
 
+        // The roofs pick what to hide once a frame; the sweep is one long frame, so ask them again at every pose.
+        var roofs = Object.FindObjectsByType<RoofFade>(FindObjectsSortMode.None);
+        var roofTick = typeof(RoofFade).GetMethod("LateUpdate", BindingFlags.NonPublic | BindingFlags.Instance);
+        int upstairs = Upstairs(ship, spots);
+        report.Append($"  plus {upstairs} spots on the upper decks (no NavMesh there: found by looking down)\n");
+
         var fails = new List<Fail>();
         int poses = 0;
         foreach (var spot in spots)
@@ -199,6 +205,7 @@ public static class CameraClipSweep
                 fTilt.SetValue(follow, tiltWant); fLookPitch.SetValue(follow, tiltWant);
                 for (float t = 0f; t < SettleSeconds; t += Dt) follow.Tick(Dt);
                 poses++;
+                foreach (var roof in roofs) roofTick.Invoke(roof, null);
                 if (fade != null) fade.Apply();
                 var f = Probe(follow, camera, spot, ship);
                 if (f != null) { f.yaw = yawWant; f.tilt = tiltWant; fails.Add(f); }
@@ -227,6 +234,7 @@ public static class CameraClipSweep
             int n = walls.Count(x => Band(ship, x.at) == b);
             report.Append($"    z {b * 4,3}-{b * 4 + 4,-3} {n,5} / {allBands[b],-5} {new string('#', Mathf.CeilToInt(40f * n / Mathf.Max(1, allBands[b])))}\n");
         }
+        foreach (var g in walls.GroupBy(x => UpperDecksOpen.FloorAt(x.at)).OrderBy(g => g.Key)) report.Append($"  Deck level {g.Key}: {g.Count()} failing poses\n");
         report.Append("  By tilt: " + string.Join(", ", Tilts.Select(t => $"{t:0}°: {walls.Count(x => x.tilt == t)}")) + "\n");
 
         // ---- Photographs of the worst, varied ----
@@ -302,6 +310,27 @@ public static class CameraClipSweep
     }
 
     /// <summary>Spots on the NavMesh, one per 1.6 m cell, inside the ship.</summary>
+    /// <summary>Standing room on floors 2, 3 and the top deck, every 2.4 m: floor underfoot and space for a person.</summary>
+    static int Upstairs(Transform ship, List<Vector3> spots)
+    {
+        if (ship == null || !UpperDecksOpen.Ready) { report.Append($"  upper decks not ready (ship {ship != null}, instance {UpperDecksOpen.Instance != null})\n"); return 0; }
+        int n = 0, nothing = 0, offFloor = 0, crowded = 0; string eg = "";
+        foreach (float floor in new[] { UpperDecksOpen.Floor2, UpperDecksOpen.Floor3, UpperDecksOpen.Top })
+        for (float z = 9.2f; z < 64f; z += 2.4f)
+        for (float x = -6f; x <= 6.01f; x += 1.5f)
+        {
+            var at = ship.TransformPoint(new Vector3(x, floor + 0.9f, z));
+            if (!Physics.Raycast(at, Vector3.down, out var h, 1.1f, ~(1 << ProbeLayer), QueryTriggerInteraction.Ignore)) { nothing++; continue; }
+            if (Mathf.Abs(ship.InverseTransformPoint(h.point).y - floor) > 0.08f) { offFloor++; continue; }
+            var inWay = Physics.OverlapCapsule(h.point + Vector3.up * 0.45f, h.point + Vector3.up * 1.4f, 0.32f, ~(1 << ProbeLayer), QueryTriggerInteraction.Ignore);
+            if (inWay.Length > 0) { crowded++; eg = inWay[0].name; continue; }
+            spots.Add(h.point);
+            n++;
+        }
+        report.Append($"  upper decks: {nothing} over nothing, {offFloor} on something else, {crowded} blocked (e.g. {eg})\n");
+        return n;
+    }
+
     static List<Vector3> Spots(Transform ship)
     {
         var tri = NavMesh.CalculateTriangulation();

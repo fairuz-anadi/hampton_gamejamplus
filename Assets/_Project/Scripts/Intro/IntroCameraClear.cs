@@ -1,16 +1,27 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Mentor playtest: "in the intro the camera goes inside the ship". The opening's camera run down the promenade was
-/// laid out before the Purser's stair went in, and at about 40 s it flew straight through the stair's treads and
-/// handrail. On MainMenu load this moves the run's keys that pass the stair to the port side of the walkway, clear of
-/// it, keeping their height and timing. The scene and the route builder are untouched.
+/// Mentor, twice: "in the intro the camera goes inside the ship". The opening flew in over the bow, through the
+/// bridge, the wireless room, under the Purser's stair and down the whole promenade, brushing doorways and furniture
+/// and sliding under ceilings all the way. On MainMenu load this replaces that stretch (29 to 46 s): the camera stays
+/// outside, sweeps down the starboard side over the water to look into the open boiler room from the stern, dips to
+/// black, and comes up in the corridor behind the newcomer for the last walk-in, which was always fine. Timing, lines,
+/// and the final pose (the handover to Ship's camera) are unchanged. The scene and the route builder are untouched:
+/// delete this file to get the old flight back.
 /// Checked by MentorChecks.IntroFrames (every 0.05 s, nothing within 19 cm of the camera).
 /// </summary>
-public static class IntroCameraClear
+[DefaultExecutionOrder(200)] // after OpeningDirector has set its own fade
+public class IntroCameraClear : MonoBehaviour
 {
-    const float Margin = 6f, PortOfStair = 0.85f;
+    /// <summary>The old flight-through: keys inside it go.</summary>
+    const float FlightFrom = 26f, FlightTo = 49f;
+    /// <summary>The cut, hidden in black.</summary>
+    public const float CutAt = 42.6f;
+    const float Cut = 0.04f, DipSeconds = 0.9f;
+
+    OpeningDirector director;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()
@@ -22,36 +33,44 @@ public static class IntroCameraClear
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         if (scene.name != "MainMenu") return;
-        var path = Object.FindAnyObjectByType<CinematicPath>();
-        if (path != null) Apply(path);
+        var path = FindAnyObjectByType<CinematicPath>();
+        if (path != null && Apply(path) > 0) new GameObject("[IntroCameraClear]").AddComponent<IntroCameraClear>();
     }
 
-    /// <summary>Where the run crosses the stair (ship-local z within the stair run plus a margin, below the floor
-    /// above, right of its port edge), adds keys on the port side of it, same height, view and timing. Returns how
-    /// many keys went in. Safe to call twice: a cleared path has nothing left to move.</summary>
+    void Start() => director = FindAnyObjectByType<OpeningDirector>();
+
+    void LateUpdate()
+    {
+        if (director == null || director.State != OpeningDirector.Phase.Intro || director.menu == null) return;
+        float away = Mathf.Abs(director.IntroTime - CutAt);
+        if (away < DipSeconds + 0.2f) director.menu.SetFade(1f - Mathf.SmoothStep(0f, 1f, (away - 0.1f) / DipSeconds));
+    }
+
+    /// <summary>Swaps the flight through the rooms for the outside run. Returns how many keys went in; 0 if the route
+    /// isn't the one this knows, or it was already swapped.</summary>
     public static int Apply(CinematicPath path)
     {
-        var deck = Object.FindAnyObjectByType<RecordsDeck>(FindObjectsInactive.Include);
-        if (deck == null || path.keys.Count < 2) return 0;
-        var ship = deck.transform;
-        float limit = RecordsDeck.OpeningLeft - PortOfStair;
-        var add = new System.Collections.Generic.List<CinematicPath.Key>();
-        float lastAdded = -99f;
-        for (float t = 0f; t <= path.Duration; t += 0.1f)
+        foreach (var k in path.keys) if (Mathf.Abs(k.time - CutAt) < 0.1f) return 0;
+        int old = path.keys.RemoveAll(k => k.time > FlightFrom && k.time < FlightTo);
+        if (old == 0) return 0;
+
+        static CinematicPath.Key K(float t, Vector3 pos, Vector3 look, float fov, bool hold = false) =>
+            new CinematicPath.Key { time = t, position = pos, lookAt = look, fov = fov, hold = hold };
+        var add = new List<CinematicPath.Key>
         {
-            path.Evaluate(t, out var pos, out var rot, out var fov);
-            var p = ship.InverseTransformPoint(pos);
-            if (p.y > RecordsDeck.Floor || p.z < RecordsDeck.StairStart - Margin || p.z > RecordsDeck.StairEnd + Margin || p.x <= limit) continue;
-            if (t - lastAdded < 0.6f) continue;
-            lastAdded = t;
-            var look = ship.InverseTransformPoint(pos + rot * Vector3.forward * 8f);
-            float dx = limit - p.x;
-            p.x = limit; look.x += dx;
-            add.Add(new CinematicPath.Key { time = t, position = ship.TransformPoint(p), lookAt = ship.TransformPoint(look), fov = fov });
-        }
-        if (add.Count == 0) return 0;
+            K(29f, new Vector3(13f, 7f, 86f), new Vector3(0f, 2.5f, 66f), 48f),    // off the bow, the bridge in view
+            K(33f, new Vector3(21f, 7.5f, 66f), new Vector3(2f, 4f, 50f), 48f),    // down the starboard side
+            K(37.5f, new Vector3(21f, 9f, 34f), new Vector3(1f, 3.5f, 20f), 47f),
+            K(CutAt, new Vector3(12.5f, 10.5f, 5f), new Vector3(0f, 0.8f, 4.6f), 45f, true), // over the open boiler room
+            // Black. Then the corridor, with nothing but open doorway ahead.
+            K(CutAt + Cut, new Vector3(0f, 2.4f, 15f), new Vector3(-0.4f, 1.5f, 5.8f), 48f, true),
+        };
         path.keys.AddRange(add);
         path.keys.Sort((x, y) => x.time.CompareTo(y.time));
+
+        // The engine hum and the closed-in roofs belong to the indoor part, which now starts at the cut.
+        var director = FindAnyObjectByType<OpeningDirector>();
+        if (director != null) { director.indoorsFrom = CutAt - 1f; director.indoorsTo = CutAt + 1.5f; director.roomsFrom = CutAt; }
         return add.Count;
     }
 }

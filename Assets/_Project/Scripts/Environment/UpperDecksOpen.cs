@@ -482,6 +482,11 @@ public class UpperDecksOpen : MonoBehaviour
                 {
                     case "Deck": case "SkylightBase": case "Deckhouse": AddBox(c); break;
                     case "Lifeboat": case "Ventilator": case "DeckChair": case "Funnel2": FitBox(c); break;
+                    case "PitchedRoof": // solid, or the follow camera swings up inside the deckhouse roof
+                        foreach (var r in c.GetComponentsInChildren<MeshRenderer>(true))
+                            if (r.name == "Slab" || r.name == "EaveTrim") AddBox(r.transform);
+                            else if (r.name == "Gable" && r.GetComponent<Collider>() == null) r.gameObject.AddComponent<MeshCollider>();
+                        break;
                 }
             }
         }

@@ -15,7 +15,8 @@ using UnityEngine.SceneManagement;
 public class CameraPropFade : MonoBehaviour
 {
     const float MaxFootprint = 4.5f; // wider than this in both x and z is structure (decks, walls), not a prop
-    const float LensMargin = 0.35f;  // a box this close to the lens is cut by the near plane
+    const float NearPlane = 0.1f;
+    const float LensMargin = 0.4f;   // a box this close to the lens is cut by the near plane
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Hook()
@@ -27,6 +28,10 @@ public class CameraPropFade : MonoBehaviour
     static void OnLoaded(Scene scene, LoadSceneMode mode)
     {
         if (scene.name != "Ship" || FindAnyObjectByType<CameraPropFade>() != null) return;
+        // The Ship camera cut everything closer than 0.3 m, and the corners of that cut reach 0.39 m: further than the
+        // 0.22 m the follow camera keeps from walls, so a wall beside the lens opened up and showed the rooms behind it.
+        var main = Camera.main;
+        if (main != null) main.nearClipPlane = Mathf.Min(main.nearClipPlane, NearPlane);
         new GameObject("[CameraPropFade]").AddComponent<CameraPropFade>();
     }
 
