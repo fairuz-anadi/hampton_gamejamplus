@@ -1,0 +1,67 @@
+THE PROMISED PORT - TEXT FOR HERO HUB / ITCH.IO
+(Copy each part into its box.)
+
+
+TITLE
+The Promised Port
+
+
+SHORT DESCRIPTION (one line)
+Follow the Captain's orders, fake them, or refuse. Solo or local co-op. Something about this voyage is off.
+
+
+DESCRIPTION
+You are the newest crew member on a great passenger ship, two days out to the Promised Port. The Captain is warm and funny over the speaker. The work is honest: feed the boiler, hold the wheel, carry the messages.
+
+Then small things stop adding up. The wheel says west, but the compass creeps north. Ice warnings arrive, and the Captain wants them filed away unread. Someone on your own crew keeps breaking things.
+
+For every order you can obey, fake it, or refuse. Each answer changes how much the Captain trusts you, how much the crew trusts you, and how safe the ship is. Where those end up decides how the voyage ends.
+
+FEATURES
+- 11 orders, and three ways to answer each one: obey, fake it, or refuse
+- A hidden saboteur in the crew, and clues around the ship for players who look closely
+- 4 different endings
+- Two-person jobs: call a computer crewmate, or a friend
+- Play solo, or with up to 2 friends on the same screen (local co-op, one controller each). Computer crew fill the empty places. No online play yet
+- A full run takes about 9 minutes
+
+THEMES
+Something's Off: the kind voice, the wrong compass, the orders that stop making sense.
+Better Together: some jobs need two people, and you must decide who to trust.
+
+
+CONTROLS
+                         Keyboard + mouse     Gamepad
+Move                     W A S D              Left stick
+Look around              Mouse                Right stick
+Work / pick up (hold)    E                    A
+Report the job done      R                    Y
+Refuse the order         X                    B
+Call for help            Q                    X
+Open the order card      Tab                  View / Select
+Pause                    Esc                  Start
+
+More players: press Start on a controller in the main menu.
+
+
+HOW TO RUN
+Windows 10 or 11, 64-bit. Unzip the folder, then double-click ThePromisedPort.exe.
+
+
+TEAM
+Anadi - systems, builds and production
+Rabib - players, stations, crew AI and writing
+Riham - crew AI and the Captain (early version)
+Samprity - art, audio and UI
+[CHECK: should Tayebbb be added? They worked on the Purser's office.]
+
+
+CREDITS / TOOLS
+Made in Unity 6.6. 3D models by Kay Lousberg (KayKit) and Quaternius (CC0). Sounds from Freesound. The Captain's voice was made with ElevenLabs text to speech. The full list is in CREDITS.md in the project.
+
+
+CATEGORIES
+- Best PC Game: choose it (Windows build).
+- Art, Audio, Game Design, Narrative, Best Build, Best Pitch, Game of the Year: automatic, nothing to select.
+- Optional award categories: choose only if you meet every rule, otherwise "None".
+(This is from the 25/26 categories file. Check the list on Hero Hub.)
