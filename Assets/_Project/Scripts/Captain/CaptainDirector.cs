@@ -458,7 +458,8 @@ public class CaptainDirector : MonoBehaviour
                 SayNow(Fill(Pick(CaptainScript.ForMood(CaptainScript.Refuse, mood)), seat, o), Priority.Order);
                 break;
             default:
-                if (Random.value < expiredLineChance)
+                // A player's order that ran out always gets a word (mentor: a reaction to everything they do).
+                if (WaitsForPlayers || Random.value < expiredLineChance)
                     SayNow(Fill(Pick(CaptainScript.ForMood(CaptainScript.Expired, mood)), seat, o), Priority.Chatter);
                 break;
         }
@@ -472,7 +473,7 @@ public class CaptainDirector : MonoBehaviour
 
     void OnIceWarningDelivered(int n)
     {
-        if (Random.value < 0.6f)
+        if (WaitsForPlayers || Random.value < 0.6f)
             Say(Fill(Pick(CaptainScript.ForMood(CaptainScript.IceWarningDelivered, Mood)), PickListener(), null), Priority.Chatter);
     }
 
@@ -681,11 +682,16 @@ public class CaptainDirector : MonoBehaviour
         {
             if (!WaitsForPlayers || current.mystery) { if (t >= seconds || nextPage) break; }
             else if (HoldingForOrder) nextPage = false; // stuck on the order: Space does nothing
-            else if (nextPage) break;
+            // Moves on by itself after time to read it (mentor Rakib Jahan: dialogue timing; players who never pressed
+            // Space sat on one box and no orders came). Space still goes on at once.
+            else if (nextPage || t >= ReadSeconds(typed.Length)) break;
             yield return null;
         }
         nextPage = false;
     }
+
+    /// <summary>Seconds a finished text box stays up with a player aboard: about 15 letters a second, 3 at least.</summary>
+    static float ReadSeconds(int letters) => Mathf.Max(3f, 1.4f + letters * 0.065f);
 
     /// <summary>Waits in game time, cut short by Space (skipPage while typing, nextPage while holding).</summary>
     IEnumerator Pause(float seconds)

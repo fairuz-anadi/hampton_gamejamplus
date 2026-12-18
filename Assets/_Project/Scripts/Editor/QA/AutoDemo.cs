@@ -120,7 +120,7 @@ public static class AutoDemo
     static void StartFilm()
     {
         System.IO.Directory.CreateDirectory(FilmFolder);
-        film = SequenceRecorder.Begin("ffmpeg", FilmFolder + "/video_only.mp4", FilmFolder + "/audio.f32", 1920, 1080, 30);
+        film = SequenceRecorder.Begin("ffmpeg", FilmFolder + "/video_only.mkv", FilmFolder + "/audio.f32", 1920, 1080, 30);
         film.Recording = true;
         Debug.Log($"[Demo] filming, screen {Screen.width}x{Screen.height}, sound {film.SampleRate} Hz, {film.Channels} ch {film.Error}");
     }
@@ -133,7 +133,7 @@ public static class AutoDemo
         film.End();
         film = null;
         var join = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ffmpeg",
-            $"-y -loglevel error -i \"{FilmFolder}/video_only.mp4\" -f f32le -ar {rate} -ac {channels} -i \"{FilmFolder}/audio.f32\" -c:v copy -c:a aac -b:a 256k \"{FilmFolder}/playthrough.mp4\"")
+            $"-y -loglevel error -i \"{FilmFolder}/video_only.mkv\" -f f32le -ar {rate} -ac {channels} -i \"{FilmFolder}/audio.f32\" -c:v copy -c:a aac -b:a 256k \"{FilmFolder}/playthrough.mp4\"")
             { UseShellExecute = false, CreateNoWindow = true });
         join.WaitForExit(120000);
     }
