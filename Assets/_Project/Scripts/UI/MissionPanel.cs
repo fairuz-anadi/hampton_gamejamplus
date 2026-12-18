@@ -58,6 +58,21 @@ public class MissionPanel : MonoBehaviour
     readonly List<View> views = new List<View>();
     bool cardsHidden;
 
+    /// <summary>
+    /// For ChoiceStrip: the panel of a game with one player, while it shows a Captain's order (not a side job), and
+    /// how far down its bottom edge is (canvas units from the top of a 1920x1080 screen).
+    /// </summary>
+    public static bool SoloOrderPanel(out ActiveOrder order, out float bottom)
+    {
+        order = null; bottom = 0f;
+        if (instance == null || instance.views.Count != 1) return false;
+        var v = instance.views[0];
+        if (v.order == null || v.order.IsResolved || v.job != null || v.group.alpha < 0.9f) return false;
+        order = v.order;
+        bottom = -v.root.anchoredPosition.y + v.root.sizeDelta.y * Scale;
+        return true;
+    }
+
     void Awake() => instance = this;
     void OnDestroy() { if (instance == this) instance = null; GameEvents.OrderResolved -= OnResolved; }
 

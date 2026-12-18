@@ -4,12 +4,12 @@ using UnityEngine.UI;
 
 /// <summary>
 /// The player's three answers, always on screen while their order is open (mentor Rakib Jahan, incubation: "clear
-/// player options"). The order card shows its keys for a few seconds, then folds into its circle; this panel sits under
-/// the circle and says what each key does right now:
+/// player options"). The mission card (MissionPanel) shows the next step and Refuse; this panel sits right under it
+/// and spells out all three answers and what each key does right now:
 ///   job not done yet:  [E] Obey: do the job at the station   [R] Fake it: say "done" without doing it   [X] Refuse
 ///   job done (green):  [R] Obey: report it done                                                          [X] Refuse
-/// so a player can see that reporting now would be a lie. Hidden while the card is open (it has its own keys), and
-/// while a title card, the meters card or the pause menu has the game stopped. Spawns itself in gameplay scenes,
+/// so a player can see that reporting now would be a lie. One-player games only (in co-op the cards stack and it
+/// would cover the next one). Hidden while a title card, the meters card or the pause menu has the game stopped. Spawns itself in gameplay scenes,
 /// built in code, changes nothing else. Owner: Anadi.
 /// </summary>
 public class ChoiceStrip : MonoBehaviour
@@ -22,7 +22,7 @@ public class ChoiceStrip : MonoBehaviour
     static readonly Color Amber = new Color(0.95f, 0.72f, 0.35f);
     static readonly Color Red = new Color(0.92f, 0.42f, 0.36f);
 
-    const float Width = 330f, RowHeight = 34f, Pad = 10f;
+    const float Width = 420f, RowHeight = 30f, Pad = 8f;
 
     class Panel
     {
@@ -42,8 +42,6 @@ public class ChoiceStrip : MonoBehaviour
     static ChoiceStrip instance;
     RectTransform root;
     Font font;
-    Panel[] panels = new Panel[0];
-    OrderCards stack;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()
@@ -75,32 +73,20 @@ public class ChoiceStrip : MonoBehaviour
 
     void OnDestroy() { if (instance == this) instance = null; }
 
+    Panel panel;
+
     void LateUpdate()
     {
-        if (stack == null) stack = FindAnyObjectByType<OrderCards>();
-        var cards = stack != null ? stack.cards : null;
-        int n = cards != null ? cards.Length : 0;
-        if (panels.Length != n)
-        {
-            foreach (var p in panels) if (p != null) Destroy(p.rect.gameObject);
-            panels = new Panel[n];
-        }
-
         bool stopped = Time.timeScale == 0f || PartCard.IsShowing || ChoiceFeedback.IsShowing;
         var od = OrderDirector.Instance;
-        for (int i = 0; i < n; i++)
-        {
-            var card = cards[i];
-            var o = card != null ? card.Order : null;
-            bool show = !stopped && od != null && o != null && !o.IsResolved && card.ForPlayer && card.notification
-                        && !card.IsOpen && card.gameObject.activeInHierarchy;
-            if (panels[i] == null) { if (!show) continue; panels[i] = Build(); }
-            var p = panels[i];
-            p.group.alpha = Mathf.MoveTowards(p.group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 6f);
-            if (!show) continue;
-            Fill(p, o, od.IsStationDone(o));
-            Place(p, (RectTransform)card.transform);
-        }
+        ActiveOrder o = null;
+        float bottom = 0f;
+        bool show = !stopped && od != null && MissionPanel.SoloOrderPanel(out o, out bottom);
+        if (panel == null) { if (!show) return; panel = Build(); }
+        panel.group.alpha = Mathf.MoveTowards(panel.group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 6f);
+        if (!show) return;
+        Fill(panel, o, od.IsStationDone(o));
+        panel.rect.anchoredPosition = new Vector2(0f, -bottom - 6f); // right under the mission card
     }
 
     void Fill(Panel p, ActiveOrder o, bool done)
@@ -111,7 +97,7 @@ public class ChoiceStrip : MonoBehaviour
         string x = HudText.KeyFor(HudText.Key.Refuse, actor);
         var d = o.Data;
 
-        p.title.text = $"YOUR CHOICE  ·  {Mathf.CeilToInt(Mathf.Max(0f, o.TimeLeft))}s";
+        p.title.text = "YOUR CHOICE";
         if (done)
         {
             Set(p.rows[0], r, "Obey: report it done", Green);
@@ -142,23 +128,13 @@ public class ChoiceStrip : MonoBehaviour
         row.keyBack.color = new Color(c.r, c.g, c.b, 0.9f);
     }
 
-    /// <summary>Right under the card's circle, its right edge lined up with the card's.</summary>
-    void Place(Panel p, RectTransform card)
-    {
-        var corners = new Vector3[4];
-        card.GetWorldCorners(corners); // overlay canvas: world = screen pixels. 0 = bottom left, 3 = bottom right
-        var bottomRight = new Vector2(corners[3].x, corners[3].y);
-        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(root, bottomRight, null, out var local))
-            p.rect.anchoredPosition = local + new Vector2(0f, -40f); // clears the "TAB details" hint under the circle
-    }
-
     Panel Build()
     {
         var p = new Panel();
         p.rect = new GameObject("Choices", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
         p.rect.SetParent(root, false);
-        p.rect.anchorMin = p.rect.anchorMax = new Vector2(0.5f, 0.5f);
-        p.rect.pivot = new Vector2(1f, 1f);
+        p.rect.anchorMin = p.rect.anchorMax = new Vector2(0.5f, 1f);
+        p.rect.pivot = new Vector2(0.5f, 1f);
         p.group = p.rect.GetComponent<CanvasGroup>();
         p.group.alpha = 0f;
         p.group.blocksRaycasts = false;
@@ -171,7 +147,7 @@ public class ChoiceStrip : MonoBehaviour
         edge.rectTransform.sizeDelta = new Vector2(4f, -12f);
         edge.rectTransform.anchoredPosition = new Vector2(5f, 0f);
 
-        p.title = MakeText(p.rect, "Title", 17, Brass, FontStyle.Bold);
+        p.title = MakeText(p.rect, "Title", 15, Brass, FontStyle.Bold);
         var tr = p.title.rectTransform;
         tr.anchorMin = new Vector2(0f, 1f); tr.anchorMax = new Vector2(1f, 1f); tr.pivot = new Vector2(0f, 1f);
         tr.anchoredPosition = new Vector2(Pad + 8f, -Pad); tr.sizeDelta = new Vector2(-Pad * 2f - 8f, 24f);
@@ -195,7 +171,7 @@ public class ChoiceStrip : MonoBehaviour
             row.key.alignment = TextAnchor.MiddleCenter;
             Stretch(row.key.rectTransform);
 
-            row.label = MakeText(rr, "Label", 19, Cream, FontStyle.Normal);
+            row.label = MakeText(rr, "Label", 17, Cream, FontStyle.Normal);
             var lr = row.label.rectTransform;
             lr.anchorMin = new Vector2(0f, 0f); lr.anchorMax = new Vector2(1f, 1f); lr.pivot = new Vector2(0f, 0.5f);
             lr.offsetMin = new Vector2(42f, 0f); lr.offsetMax = Vector2.zero;

@@ -4,10 +4,10 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// A short note at the top of the screen for the things on the ship that matter but had no reaction of their own
+/// A short note on the right of the screen for the things on the ship that matter but had no reaction of their own
 /// (mentor Rakib Jahan, incubation: "reaction to every meaningful thing the player does"): an ice warning coming in,
 /// being delivered or lost, a station breaking, a repair, a call for help. Orders already have the meters card and
-/// note (ChoiceFeedback) and the consequence lines (RememberNotes), so this sits just below those. Green for good,
+/// note (ChoiceFeedback) and the consequence lines (RememberNotes); this sits on the right, under the readout and dial. Green for good,
 /// red for bad, brass for news. Spawns itself in gameplay scenes, built in code, changes nothing else. Owner: Anadi.
 /// </summary>
 public class ActionNotes : MonoBehaviour
@@ -110,8 +110,8 @@ public class ActionNotes : MonoBehaviour
 
         var rect = new GameObject("Note", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
         rect.SetParent(root, false);
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
+        rect.pivot = new Vector2(1f, 1f);
         var group = rect.GetComponent<CanvasGroup>();
         group.alpha = 0f;
         group.blocksRaycasts = false;
@@ -153,8 +153,8 @@ public class ActionNotes : MonoBehaviour
             float age = now - n.born;
             float inT = Mathf.Clamp01(age / 0.3f);
             float outT = Mathf.Clamp01((age - 0.3f - holdSeconds) / 0.4f);
-            // Below RememberNotes' two rows (y -36 and -92).
-            n.rect.anchoredPosition = new Vector2(0f, -152f - n.slot * 52f + (1f - inT) * 18f - outT * 10f);
+            // Right side, under the readout and the time-of-day dial (the top centre has the mission card).
+            n.rect.anchoredPosition = new Vector2(-24f + (1f - inT) * 30f, -250f - n.slot * 52f - outT * 10f);
             n.group.alpha = Mathf.Min(inT * 1.6f, 1f - outT);
             if (outT >= 1f) { Destroy(n.rect.gameObject); notes.RemoveAt(i); }
         }
