@@ -28,7 +28,7 @@ and tell me what you changed. Never add numbers, awards, quotes or facts that ar
 - I also have: the cover image (630x500), a QR code PNG for the itch.io link, and the game's page text. Ask if you need them.
 
 ## GameJamPlus rules for the pitch (from the official Survival Guide)
-- A **video of 3 to 5 minutes**. Our script is about 4:21: **never go over 5:00**.
+- A **video of 3 to 5 minutes**. Our script is about 4:41: **never go over 5:00**.
 - **English subtitles are required.**
 - **Show real gameplay**, with description, video and moving shots, not only still images. Show the game's atmosphere.
 - Make clear **what makes the game unique**.
@@ -92,8 +92,9 @@ Use them for structure, pacing and style. Don't copy anything from them.
 - Among Us trailer (suspicion, the impostor): https://www.youtube.com/watch?v=0YKjFoGxbec
 
 ## My rules for this pitch (please follow)
+- Never name the team members (no names on slides, subtitles, credits or the description). Say "Team Hampton" and roles only.
 - **One narrator voice.** No dialogue, no conversations, no characters talking to each other. (I tried that, it felt weird.)
-- **Funky**: playful, punchy and a little cheeky, with short lines and small jokes, but simple, clear English that a non-native speaker can read with confidence.
+- Lively and a little funny, but simple, clear English that a non-native speaker can read with confidence.
 - **Don't spoil the twist** (what the Captain is really doing, and where the ship is really going). Tease it only.
 - It is **solo or local co-op** (up to 3 players on one screen, one controller each; computer crew fill the empty
   places). **There is no online co-op**; it appears only as a future plan.
@@ -110,11 +111,14 @@ Use them for structure, pacing and style. Don't copy anything from them.
 - Some jobs need two people; you can call a crewmate for help.
 - It ends at the iceberg, at the wheel. **Four endings.**
 - GameJamPlus themes: **Something's Off** and **Better Together**.
-- Since the jam (incubation): clearer camera indoors, a real working furnace, items that are easy to spot, crew who
-  chat and help, a fourth ending (Man Overboard), a new deck to explore, and (from Rakib's feedback) Captain lines
-  that flow on their own, choices always on screen, and notes that react to what you do.
-- Team Hampton: **Anadi** (systems, builds, production), **Rabib** (gameplay), **Riham** (story),
-  **Samprity** (art, audio, UI).
+- Since the jam (incubation):
+  - ADDED: a voiced Captain, a fourth ending (Man Overboard), upper decks with a hidden mystery (the Purser's archive
+    and safe), a real working furnace, a crew who chat and help, clearer camera indoors, items that are easy to spot.
+  - REMOVED: the pile of stacked order cards (now one clear mission card), one slow order in the middle (Open door
+    four), and a lot of extra text on screen.
+  - From Rakib's feedback: Captain lines flow on their own, choices always on screen, notes that react to what you do.
+- Future plans: after the Oct 2027 release, new voyages and online co-op (today it's solo or local co-op only).
+- Team Hampton: four people (systems and production, gameplay, story, art and audio). **Do not use any team member names.**
 - Price $6.99 on Steam, free demo on itch.io. Budget: $8,000 basic, $25,000 ideal, $60,000 expanded.
   Ideal split: development 45%, art and animation 25%, sound and voice 10%, testing 10%, marketing 10%.
 - Roadmap: Mar 2027 playtests and clearer story; Apr 2027 longer demo and Steam page; Jun 2027 Steam Next Fest;
@@ -142,75 +146,75 @@ Use them for structure, pacing and style. Don't copy anything from them.
 10. An ending screen (show it briefly, don't explain the twist)
 
 ## The script (narration and what is on screen)
-### 1. Cold open (0:02–0:14)
+### 1. Cold open (0:02–0:17)
 **On screen:** Black screen, then the ship sailing at sunset. Title card: THE PROMISED PORT, with the tagline "Every voyage begins with trust."
 
-**Narration:** Meet your new boss. He's charming. He's funny. He promises you'll be home in two days. Then he asks you to lock the lifeboats. ...Still want the job?
+**Narration:** Imagine your boss is the friendliest man on the ship. He jokes, he smiles, and he promises you'll be home in two days. Then he orders you to lock the lifeboats. Would you still do it?
 
-### 2. Who we are (0:16–0:37)
-**On screen:** Slide: four team cards (photo or drawing, name, role) and a badge "GJ+ Bangladesh: 48-hour jam entry, now in incubation". Speaker's face in a small corner box if possible.
+### 2. Who we are (0:19–0:41)
+**On screen:** Slide: four team cards (a drawing or icon and a role, no names) and a badge "GJ+ Bangladesh: 48-hour jam entry, now in incubation". Speaker's face in a small corner box if possible.
 
-**Narration:** Hi! We're Team Hampton from GJ+ Bangladesh. Anadi builds the systems, Rabib builds the gameplay, Riham writes the story, and Samprity makes it look and sound amazing. We made this game in 48 hours. It survived the jam, made it into GameJamPlus incubation, and look at it now.
+**Narration:** Hi! We're Team Hampton from GJ+ Bangladesh. Four of us: one on systems, one on gameplay, one on story, and one on art and audio. We built The Promised Port in a 48-hour jam. It made it to the GameJamPlus incubation stage, and this is how far it has come.
 
-### 3. What is it? (0:39–1:05)
+### 3. What is it? (0:43–1:08)
 **On screen:** Gameplay: walking the deck, the crew at work. Big text: "Obey. Fake it. Or refuse." Small text: "Solo or local co-op (up to 3 players, same screen)".
 
-**Narration:** This is The Promised Port: a short mystery game about one big question. How far would you follow orders from a voice you trust? Play solo, or grab up to two friends on the same screen. You're the new crew member on a passenger ship, and the Captain is kind, funny, and always on the speaker. What could possibly go wrong?
+**Narration:** The Promised Port is a short mystery game about one question: how far would you follow orders from a voice you trust? Play solo, or with up to two friends on the same screen. You're the newest crew member on a passenger ship, and the Captain is funny, kind, and always on the speaker. What could go wrong?
 
-### 4. How you play (1:07–1:23)
+### 4. How you play (1:10–1:31)
 **On screen:** Gameplay, quick cuts: an order card appears, shovelling coal, reporting a job done, refusing with X, the meters card showing the three meters move.
 
-**Narration:** Eleven orders. Three choices. Obey. Fake it. Or refuse. Every answer secretly moves the Captain's trust, the crew's trust, and the safety of the ship. Lie, and he might notice. Say no too often... and you go overboard. Literally.
+**Narration:** He gives you eleven orders, and every order has three answers. Obey. Fake it. Or refuse. Each answer secretly moves three things: the Captain's trust, the crew's trust, and the safety of the ship. Lie, and he might notice. Refuse too often, and he throws you overboard. Yes, really.
 
-### 5. The themes (1:25–2:01)
+### 5. The themes (1:33–2:07)
 **On screen:** Gameplay: compass drifting north while the wheel says west, the clock, an ice warning, the lights going warm, cold, then red. Then two crew on the door levers. End on the iceberg. Theme names as big text when they are said.
 
-**Narration:** Our first theme is Something's Off, and on this ship, everything is a little off. The wheel says west. The compass says north. The clock runs backwards. Ice warnings? The Captain says: file them. Unread. Our second theme is Better Together. Some jobs need two people, so you call a crewmate. Just be careful who you trust, because one of them is working for him. And at the end? An iceberg, your hands on the wheel, and four ways it can end.
+**Narration:** Our first theme is Something's Off, and on this ship, almost everything is. The wheel says west, but the compass drifts north. The clock runs backwards. Ice warnings arrive, and the Captain wants them filed away. Unread. Our second theme is Better Together. Some jobs need two people, so you call a crewmate. But one of the crew is secretly working for the Captain. It all ends at the iceberg, with your hands on the wheel, and one of four endings.
 
-### 6. Since the jam (2:03–2:35)
-**On screen:** Text: "Mentors: Pranto and Rakib Jahan (GJ+)". Gameplay of each improvement as it is named: camera indoors, the furnace, a glowing pickup item, crew chatting, the choices panel, a note at the top of the screen.
+### 6. Since the jam (2:09–2:58)
+**On screen:** Text: "Mentors: Pranto and Rakib Jahan (GJ+)". Then a two-column slide over gameplay: ADDED (green: Captain's voice, 4th ending, upper decks + hidden mystery, working furnace, chatty crew) and REMOVED (red: pile of order cards, one slow order, extra text on screen). Then gameplay of the choices panel and a note on the right of the screen.
 
-**Narration:** In incubation, our GJ+ mentors, Pranto and Rakib Jahan, were brutally honest. So we got to work. A clearer camera. A real, working furnace. Items you can actually find. A crew that talks back. A fourth ending. A whole new deck. And when Rakib said the game was hard to follow, we fixed that too: the Captain's lines flow on their own, your choices are always on screen, and the ship reacts to what you do.
+**Narration:** In incubation, two GJ+ mentors, Pranto and Rakib Jahan, told us honestly what wasn't working, so we rebuilt a lot. What we added: a Captain with a real voice, a fourth ending, upper decks to explore with a hidden mystery, a real working furnace, and a crew that talks and helps. What we removed: the pile of order cards, now one clear mission card; an order that slowed the middle down; and a lot of extra text on screen. And when Rakib said the game was hard to follow, we fixed that too: the Captain's lines flow on their own, your choices are always on screen, and the ship reacts to what you do.
 
-### 7. Who it's for, and the competition (2:37–3:03)
+### 7. Who it's for, and the competition (3:00–3:25)
 **On screen:** Slide: cards for The Stanley Parable, Among Us and Overcooked (name + one line each), then a fourth card with a question mark that flips to The Promised Port.
 
-**Narration:** Who's it for? Teens and young adults who love mysteries, twists and "wait, what?" moments, and the streamers who scream at them. The Stanley Parable made the narrator the story. Among Us made suspicion fun. Overcooked made teamwork chaos. We put all three on one ship. Here, the biggest threat isn't another player. It's the person you're supposed to trust.
+**Narration:** Our players are teens and young adults who love mysteries, twists and short games they can replay, and the streamers who play them. The Stanley Parable made the narrator the story. Among Us made suspicion fun. Overcooked made teamwork chaos. We mix all three. Here, the biggest threat isn't another player. It's the person you're supposed to trust.
 
-### 8. Business model (3:05–3:22)
-**On screen:** Slide: "$6.99 on Steam · free demo on itch.io", then a path of icons: itch.io demo → Steam wishlists → streamers → Steam Next Fest → launch.
+### 8. Business model (3:27–3:41)
+**On screen:** Slide: "$6.99 on Steam · free demo on itch.io", then a route of icons: free demo → wishlists → streamers → Steam Next Fest → launch. Quick cuts of the Captain's funniest lines.
 
-**Narration:** We'll launch on Steam for 6 dollars 99, with a free demo on itch.io. Short runs, four endings, big reactions: that's streamer gold. The plan: build wishlists with the demo, get it to streamers, join Steam Next Fest, then launch.
+**Narration:** We'll sell it on Steam for 6 dollars 99, with a free demo on itch.io. Short runs and four endings make it perfect for streamers, and every "wait, what?" is free marketing.
 
-### 9. Budget (3:24–3:43)
-**On screen:** Slide: three columns: Basic $8,000 · Ideal $25,000 · Expanded $60,000. Then a pie chart of the $25,000: development 45% ($11,250), art and animation 25% ($6,250), sound and voice 10% ($2,500), testing 10% ($2,500), marketing 10% ($2,500).
+### 9. Budget (3:43–3:53)
+**On screen:** Slide: three cards: Basic $8,000 · Ideal $25,000 (highlighted) · Expanded $60,000. Then a pie chart of the $25,000: development 45% ($11,250), art and animation 25% ($6,250), sound and voice 10% ($2,500), testing 10% ($2,500), marketing 10% ($2,500).
 
-**Narration:** The budget: 8,000 dollars for a basic release, 25,000 for our ideal version, and 60,000 for the big one, with new voyages and online co-op. Almost half goes to development, a quarter to art and animation, and the rest to sound, testing and marketing.
+**Narration:** Our ideal budget is 25,000 dollars, mostly for development and art. 8,000 covers a basic release, and 60,000 adds new voyages and online co-op.
 
-### 10. Roadmap (3:45–3:57)
-**On screen:** Slide: a sea chart with a dotted route and four stops: Mar 2027 playtests and clearer story · Apr 2027 longer demo + Steam page · Jun 2027 Steam Next Fest · Oct 2027 full release.
+### 10. Roadmap and future plans (3:55–4:15)
+**On screen:** Slide: a sea chart with a dotted route and four ports: Mar 2027 playtests and clearer story · Apr 2027 longer demo + Steam page · Jun 2027 Steam Next Fest · Oct 2027 full release, then a fifth port in the fog: "Later: new voyages, online co-op". A small ship moves from port to port.
 
-**Narration:** Next stops: March 2027, more playtests and an even clearer story. April, a longer demo and our Steam page. June, Steam Next Fest. October 2027: full release. All aboard!
+**Narration:** What's next? March 2027: more playtests and an even clearer story. April: a longer demo with a new voyage, and our Steam page goes live. June: Steam Next Fest. October 2027: we reach port. Full release. And after launch, we want new voyages and online co-op.
 
-### 11. Closing (3:59–4:17)
-**On screen:** Gameplay: the ship in the ice. Then the last slide: THE PROMISED PORT, "Play now: hampton-08.itch.io/the-promised-port", the QR code, Team Hampton · GJ+ Bangladesh, "Thank you!". Hold it for 4 seconds.
+### 11. Closing (4:17–4:37)
+**On screen:** Gameplay: the ship in the ice, the Captain's voice over black. Then the last slide: THE PROMISED PORT, "Play now: hampton-08.itch.io/the-promised-port", the QR code, Team Hampton · GJ+ Bangladesh, "Thank you!". Hold it for 4 seconds.
 
-**Narration:** Most ship games ask: can you survive the sinking? Ours asks: did you just help sink it? The Captain promised you'd reach your destination. He just never said you'd reach it alive. Thanks for watching! Play The Promised Port now on itch.io.
+**Narration:** Most ship games ask: can you survive the sinking? Ours asks: did you help cause it? The Captain promised you'd reach your destination. He just never said you'd reach it alive. We're Team Hampton. Thank you for watching, and play The Promised Port now on itch.io.
 
 ## YouTube description to adapt
 The Promised Port: GameJamPlus 2026/27 Continental Semifinal pitch.
 A short mystery game about trust: obey the Captain, fake it, or refuse. Solo or local co-op. Four endings.
 Play it free: https://hampton-08.itch.io/the-promised-port
-Team Hampton (GJ+ Bangladesh): Anadi, Rabib, Riham, Samprity. Mentors: Pranto and Rakib Jahan.
+Team Hampton (GJ+ Bangladesh). Mentors: Pranto and Rakib Jahan.
 Chapters:
 0:02 Cold open
-0:16 Who we are
-0:39 What is it?
-1:07 How you play
-1:25 The themes
-2:03 Since the jam
-2:37 Who it's for, and the competition
-3:05 Business model
-3:24 Budget
-3:45 Roadmap
-3:59 Closing
+0:19 Who we are
+0:43 What is it?
+1:10 How you play
+1:33 The themes
+2:09 Since the jam
+3:00 Who it's for, and the competition
+3:27 Business model
+3:43 Budget
+3:55 Roadmap and future plans
+4:17 Closing
